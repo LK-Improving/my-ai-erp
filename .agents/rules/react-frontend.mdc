@@ -1,0 +1,15 @@
+---
+description: "My AI ERP 的 Umi React 路由、页面、布局、请求和前端验证规则"
+globs: "frontend/src/**/*,frontend/config/**/*,frontend/package.json,frontend/pnpm-lock.yaml,frontend/tsconfig.json,frontend/typings.d.ts,frontend/vitest.config.ts"
+alwaysApply: false
+---
+
+# React 前端规则
+
+使用现有 Umi 4.7、内置 Vite、React 18、TypeScript 和 Ant Design 5。修改页面、路由、构建配置、测试配置或依赖时读取此规则。
+
+- `config/routes.ts` 维护路由与导航元数据，供菜单、快捷入口和页面标题共用。`src/access.ts` 处理前端访问判断。
+- 公共布局归 `src/layout/`，页面组合归 `src/pages/`，跨入口的助手与审批归 `src/features/`。共享组件按实际复用需求提取。
+- 领域服务使用 `src/services/request/` 的 JSON 请求和 `src/services/streaming/` 的 SSE 解析。会话状态沿用 `src/session/`，处理重复提交、切换会话及卸载时的取消。
+- 用业务适用的加载、空态、失败和权限状态验收页面。视觉依据已确认原型，业务行为依据现有契约。开发代理和生产托管的配置边界见 [前端 README](../../frontend/README.md)。
+- 从 `frontend/` 运行相关 Vitest 用例和 `pnpm run tsc`。变更路由、构建或跨模块入口时补 `pnpm build` 及适用的浏览器检查。

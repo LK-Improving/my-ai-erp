@@ -1,0 +1,379 @@
+/* 采购管理：经营台账视觉（白底、冷灰、克制蓝、浅底细线）。样式就近本域，不改共享布局与主题 token。 */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  color: var(--erp-ink);
+}
+
+/* 四项真实统计：一条细线上下夹住的紧凑摘要，列间细分隔，不再用等权卡片。 */
+.statsRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--erp-line);
+}
+
+.summaryItem {
+  min-width: 0;
+  padding: 0 18px;
+  border-right: 1px solid var(--erp-line);
+
+  &:last-child {
+    border-right: 0;
+  }
+}
+
+.summaryTitle {
+  margin: 0 0 2px;
+  color: var(--erp-muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.summaryValue {
+  min-width: 0;
+
+  :global(.ant-statistic-title) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  :global(.ant-statistic-content) {
+    color: var(--erp-ink);
+    font-family: Consolas, 'SFMono-Regular', 'Cascadia Mono', monospace;
+    font-size: clamp(21px, 2.2vw, 30px);
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  :global(.ant-statistic-content-prefix) {
+    margin-inline-end: 2px;
+    color: var(--erp-muted);
+    font-size: 16px;
+    font-weight: 500;
+  }
+}
+
+/* AI 分析面板：一块浅线卡片，标签统一为台账浅底细线，不再用高饱和色。 */
+.analysisCard {
+  min-width: 0;
+  border: 1px solid var(--erp-line);
+  border-radius: 7px;
+  background: var(--erp-paper);
+
+  :global(.ant-card-head) {
+    min-height: 46px;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--erp-line);
+  }
+
+  :global(.ant-card-head-title) {
+    color: var(--erp-ink);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  :global(.ant-card-body) {
+    padding: 14px;
+  }
+}
+
+.analysisIcon {
+  color: var(--erp-brand);
+}
+
+.analysisKinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.analysisTag {
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid var(--erp-line);
+  border-radius: 5px;
+  background: var(--erp-subtle);
+  color: var(--erp-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--erp-brand-strong);
+    background: var(--erp-tint);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--erp-brand);
+    outline-offset: 2px;
+  }
+}
+
+.analysisPlaceholder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--erp-muted);
+  background: var(--erp-subtle);
+  border: 1px solid var(--erp-line);
+  border-radius: 6px;
+  text-align: left;
+}
+
+.placeholderIcon {
+  margin: 0;
+  color: var(--erp-control);
+  font-size: 16px;
+  opacity: 1;
+}
+
+.analysisLoading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  color: var(--erp-muted);
+  text-align: left;
+}
+
+.analysisBody {
+  display: block;
+  color: var(--erp-ink);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.analysisDivider {
+  margin: 12px 0;
+  border-color: var(--erp-line);
+}
+
+.tabs {
+  :global(.ant-tabs-nav) {
+    margin-bottom: 12px;
+  }
+
+  :global(.ant-tabs-nav::before) {
+    border-bottom-color: var(--erp-line);
+  }
+
+  :global(.ant-tabs-tab) {
+    padding: 8px 2px;
+    color: var(--erp-muted);
+    font-weight: 600;
+  }
+
+  :global(.ant-tabs-tab-active .ant-tabs-tab-btn) {
+    color: var(--erp-brand);
+  }
+
+  :global(.ant-tabs-ink-bar) {
+    background: var(--erp-brand);
+  }
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.search {
+  width: 260px;
+  max-width: 100%;
+}
+
+.table {
+  min-width: 0;
+
+  @media (max-width: 880px) {
+    :global(.ant-table-content),
+    :global(.ant-table-body) {
+      overflow-x: auto;
+    }
+
+    :global(table) {
+      width: max-content;
+      min-width: 100%;
+    }
+
+    :global(.ant-table-thead > tr > th),
+    :global(.ant-table-tbody > tr > td) {
+      white-space: nowrap;
+    }
+  }
+
+  :global(.ant-table) {
+    color: var(--erp-ink);
+    font-size: 14px;
+  }
+
+  :global(.ant-table-thead > tr > th) {
+    padding-block: 8px;
+    border-bottom: 1px solid var(--erp-line);
+    background: #f1f4f8;
+    color: var(--erp-muted);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  :global(.ant-table-thead > tr > th::before) {
+    display: none;
+  }
+
+  :global(.ant-table-tbody > tr > td) {
+    padding-block: 7px;
+    border-bottom: 1px solid var(--erp-line);
+    color: var(--erp-ink);
+  }
+
+  :global(.ant-table-tbody > tr:hover > td) {
+    background: #f7f9fc;
+  }
+
+  :global(.ant-table-pagination) {
+    margin: 12px 0 0;
+  }
+}
+
+.orderNo {
+  font-family: Consolas, 'SFMono-Regular', 'Cascadia Mono', monospace;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--erp-brand-strong);
+}
+
+.amount {
+  font-family: Consolas, 'SFMono-Regular', 'Cascadia Mono', monospace;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--erp-ink);
+}
+
+.dateCell {
+  color: var(--erp-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fullWidth {
+  width: 100%;
+}
+
+:global(.ant-tag).badgeGood,
+:global(.ant-tag).badgeWarn,
+:global(.ant-tag).badgeBad,
+:global(.ant-tag).badgeNeutral {
+  margin: 0;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+:global(.ant-tag).badgeGood {
+  border: 1px solid #cfe0f6;
+  background: var(--erp-tint);
+  color: var(--erp-brand-strong);
+}
+
+:global(.ant-tag).badgeWarn {
+  border: 1px solid #f0dcbe;
+  background: var(--erp-warning-bg);
+  color: var(--erp-warning);
+}
+
+:global(.ant-tag).badgeBad {
+  border: 1px solid #f2d2d4;
+  background: var(--erp-danger-bg);
+  color: var(--erp-danger);
+}
+
+:global(.ant-tag).badgeNeutral {
+  border: 1px solid var(--erp-line);
+  background: #edf1f6;
+  color: #435168;
+}
+
+
+@media (max-width: 880px) {
+  .statsRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summaryItem {
+    padding: 10px 12px;
+
+    &:nth-child(2n) {
+      border-right: 0;
+    }
+
+    &:nth-child(-n + 2) {
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--erp-line);
+    }
+
+    &:nth-child(n + 3) {
+      padding-top: 12px;
+    }
+  }
+
+  .search {
+    width: 100%;
+  }
+}
+
+@media (max-width: 560px) {
+  .statsRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summaryItem {
+    padding: 10px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--erp-line);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+}
+.itemRow {
+  display: flex;
+  margin-bottom: 8px;
+}
+
+.productSelect {
+  width: 220px;
+}
+
+.submitMode {
+  margin-top: 16px;
+}
+
+.createNotice {
+  margin-bottom: 16px;
+}

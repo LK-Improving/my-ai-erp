@@ -1,0 +1,36 @@
+# 默认不配置数据源。数据源自动配置由 ErpApplication 排除，直到显式启用 sqlserver。
+spring:
+  application:
+    name: ainativeerp-backend
+  sql:
+    init:
+      mode: never
+
+---
+spring:
+  config:
+    activate:
+      on-profile: sqlserver
+  datasource:
+    url: ${ERP_SQLSERVER_URL}
+    username: ${ERP_SQLSERVER_USERNAME}
+    password: ${ERP_SQLSERVER_PASSWORD}
+    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+    hikari:
+      initialization-fail-timeout: -1
+      minimum-idle: 0
+  sql:
+    init:
+      mode: never
+
+---
+spring:
+  config:
+    activate:
+      on-profile: sales-pilot
+erp:
+  sales-pilot:
+    jwt-secret: ${ERP_SALES_PILOT_JWT_SECRET}
+    jwt-issuer: ${ERP_SALES_PILOT_JWT_ISSUER}
+    jwt-audience: ${ERP_SALES_PILOT_JWT_AUDIENCE}
+    allowed-identities: ${ERP_SALES_PILOT_ALLOWED_IDENTITIES}

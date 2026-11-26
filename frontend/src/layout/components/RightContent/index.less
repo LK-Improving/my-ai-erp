@@ -1,0 +1,74 @@
+.header {
+  height: var(--erp-header);
+  padding: 0 var(--erp-gutter);
+  background: var(--erp-paper);
+  border-bottom: 1px solid var(--erp-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  line-height: normal;
+}
+
+.title {
+  flex: 0 0 auto;
+  margin: 0 !important;
+  font-size: 18px !important;
+  color: var(--erp-ink) !important;
+  line-height: 1.25 !important;
+  white-space: nowrap;
+
+  @media (max-width: 520px) {
+    font-size: 15px !important;
+  }
+}
+
+.actions {
+  flex: 0 1 auto;
+  min-width: 0;
+  border-inline-start: 1px solid var(--erp-line);
+  padding-inline-start: 12px;
+
+  :global(.ant-space-item:has(.ant-btn-icon-only)) {
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 880px) {
+    gap: 4px !important;
+    padding-inline-start: 8px;
+
+    :global(.ant-space-item) {
+      margin-inline-end: 0 !important;
+    }
+  }
+}
+
+.userButton {
+  cursor: default;
+
+  :global(.ant-btn-icon) {
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 880px) {
+    max-width: 9em;
+
+    :global(span:not(.anticon)) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+.roleTag {
+  margin: 0;
+  border: 0;
+  background: var(--erp-rail);
+  color: var(--erp-muted);
+
+  @media (max-width: 520px) {
+    display: none;
+  }
+}

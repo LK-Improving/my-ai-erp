@@ -1,0 +1,64 @@
+package com.ainativeerp.controller.sales;
+
+import java.io.IOException;
+
+import com.ainativeerp.model.sales.vo.SalesOrderVO;
+import com.ainativeerp.security.PilotSubject;
+import com.ainativeerp.service.sales.SalesOrderService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.context.annotation.Profile;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+
+@Controller
+@Profile("sqlserver & sales-pilot")
+public class SalesOrderController {
+
+    public static final String LIST_PATH = "/api/SalesOrder";
+
+    private static final String FULFILLMENT_SUFFIX = "/fulfillment";
+
+    private final SalesOrderService service;
+    private final ObjectMapper objectMapper;
+
+    public SalesOrderController(SalesOrderService service, ObjectMapper objectMapper) {
+        this.service = service;
+        this.objectMapper = objectMapper;
+    }
+
+    public static boolean isFulfillmentPath(String uri) {
+        String prefix = LIST_PATH + "/";
+        if (uri == null || !uri.startsWith(prefix) || !uri.endsWith(FULFILLMENT_SUFFIX)) {
+            return false;
+        }
+        String id = uri.substring(prefix.length(), uri.length() - FULFILLMENT_SUFFIX.length());
+        return !id.isEmpty() && id.indexOf('/') < 0;
+    }
+
+    @GetMapping(LIST_PATH)
+    void list(
+            JwtAuthenticationToken authentication,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
+            HttpServletResponse response) throws IOException {
+        PilotSubject subject = PilotSubject.from(authentication.getToken());
+        byte[] body = objectMapper.writeValueAsBytes(
+                service.list(subject.username(), subject.tenantId(), startDate, endDate));
+        SalesSnapshotController.writeJson(response, 200, body);
+    }
+
+    @GetMapping(LIST_PATH + "/{id}/fulfillment")
+    void fulfillment(
+            JwtAuthenticationToken authentication,
+            @PathVariable("id") String id,
+            HttpServletResponse response) throws IOException {
+        PilotSubject subject = PilotSubject.from(authentication.getToken());
+        byte[] body = objectMapper.writeValueAsBytes(SalesOrderVO.FulfillmentEnvelope.ok(
+                service.fulfillment(subject.username(), subject.tenantId(), id)));
+        SalesSnapshotController.writeJson(response, 200, body);
+    }
+}

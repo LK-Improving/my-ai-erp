@@ -1,0 +1,125 @@
+.modal {
+  top: 80px;
+  padding-bottom: 0;
+  /* 窄窗：宽度跟随视口，不撑出横向滚动。 */
+  max-width: calc(100vw - 24px);
+
+  :global(.ant-modal-content) {
+    padding: 0;
+    border: 1px solid var(--erp-line);
+    border-radius: 8px;
+    box-shadow: 0 16px 32px rgb(25 34 51 / 12%);
+  }
+}
+
+.searchArea {
+  padding: 14px 16px 0;
+  border-bottom: 1px solid var(--erp-line);
+}
+
+.searchIcon {
+  color: var(--erp-control);
+}
+
+.boltIcon {
+  color: var(--erp-brand);
+}
+
+.input {
+  border-radius: 6px;
+  font-size: 14px;
+  border-color: var(--erp-control);
+}
+
+.hint {
+  margin: 6px 0 10px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.hintText {
+  font-size: 12px;
+  color: var(--erp-muted) !important;
+}
+
+.aiResult {
+  margin: 12px 16px 0;
+  padding: 10px 12px;
+  background: var(--erp-subtle);
+  border-radius: 6px;
+  border: 1px solid var(--erp-line);
+  border-left: 3px solid var(--erp-brand);
+  max-height: 200px;
+  overflow: auto;
+  line-height: 1.6;
+}
+
+.aiResultHead {
+  margin-bottom: 4px;
+}
+
+.aiResultTitle {
+  color: var(--erp-ink);
+  font-size: 13px;
+}
+
+.aiResultBody {
+  white-space: pre-wrap;
+  font-size: 13px;
+  color: var(--erp-ink);
+}
+
+.list {
+  max-height: 320px;
+  overflow: auto;
+  padding: 6px 0;
+}
+
+.item,
+.itemActive {
+  padding: 8px 16px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-left: 3px solid transparent;
+}
+
+.item {
+  background: var(--erp-paper);
+}
+
+.itemActive {
+  background: var(--erp-tint);
+  border-left-color: var(--erp-brand);
+}
+
+.itemIcon {
+  color: var(--erp-muted);
+}
+
+.itemPath {
+  font-size: 12px;
+  color: var(--erp-muted) !important;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.aiRow,
+.aiRowActive {
+  padding: 10px 16px;
+  border-top: 1px solid var(--erp-line);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+}
+
+.aiRow {
+  background: var(--erp-paper);
+}
+
+.aiRowActive {
+  background: var(--erp-tint);
+  border-left-color: var(--erp-brand);
+}

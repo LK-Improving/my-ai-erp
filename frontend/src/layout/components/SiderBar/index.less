@@ -1,0 +1,60 @@
+.sider {
+  background: var(--erp-rail) !important;
+  border-inline-end: 1px solid var(--erp-line);
+
+  :global(.ant-layout-sider-trigger) {
+    color: var(--erp-muted);
+    background: var(--erp-rail);
+    border-top: 1px solid var(--erp-line);
+    border-inline-end: 1px solid var(--erp-line);
+  }
+}
+
+.brand {
+  height: var(--erp-header);
+  display: flex;
+  align-items: center;
+  padding-inline: 24px;
+  gap: 12px;
+}
+
+.brandIcon {
+  font-size: 26px;
+  color: var(--erp-brand);
+}
+
+.brandTitle {
+  margin: 0 !important;
+  color: var(--erp-ink) !important;
+  white-space: nowrap;
+  font-size: 18px !important;
+}
+
+.section {
+  margin: 24px 24px 8px;
+  color: var(--erp-muted);
+  font-size: 12px;
+}
+
+.navIcon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.menu {
+  background: transparent !important;
+  border-inline-end: none !important;
+
+  :global(.ant-menu-item) {
+    border-radius: 6px;
+    margin-inline: 15px;
+    width: calc(100% - 30px);
+  }
+
+  &:global(.ant-menu-inline-collapsed) :global(.ant-menu-item) {
+    margin-inline: 8px;
+    width: calc(100% - 16px);
+    padding-inline: calc(50% - 16px);
+  }
+}

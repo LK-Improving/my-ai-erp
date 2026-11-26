@@ -1,0 +1,198 @@
+/* 浮动侧栏：白底、冷灰分区、克制蓝；去掉渐变头与装饰性投影。 */
+.launcher {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  padding: 0;
+  z-index: 1000;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.launcherIcon {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+
+.panel {
+  position: fixed;
+  top: var(--erp-header);
+  right: 0;
+  bottom: 0;
+  width: 420px;
+  max-width: 100vw;
+  background: var(--erp-paper);
+  border-left: 1px solid var(--erp-line);
+  box-shadow: -12px 0 24px rgb(25 34 51 / 8%);
+  z-index: 1001;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  animation: slideInRight 0.25s ease-out;
+
+  @media (max-width: 560px) {
+    width: 100%;
+  }
+}
+
+.header {
+  flex-shrink: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--erp-line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: var(--erp-rail);
+  color: var(--erp-ink);
+}
+
+.headerTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.headerIcon {
+  font-size: 16px;
+  color: var(--erp-brand);
+}
+
+.headerText {
+  color: var(--erp-ink) !important;
+  font-size: 14px;
+}
+
+.headerContext {
+  color: var(--erp-muted) !important;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headerActions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.headerButton {
+  color: var(--erp-muted) !important;
+
+  &:hover {
+    color: var(--erp-brand) !important;
+    background: var(--erp-tint) !important;
+  }
+}
+
+.body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  background: var(--erp-paper);
+}
+
+.empty {
+  text-align: center;
+  padding: 24px 8px;
+  color: var(--erp-muted);
+  border: 1px dashed var(--erp-line);
+  border-radius: 7px;
+}
+
+.emptyIcon {
+  font-size: 24px;
+  margin-bottom: 8px;
+  color: var(--erp-control);
+}
+
+.emptyText {
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.promptTag {
+  cursor: pointer;
+  margin-inline-end: 0 !important;
+  background: var(--erp-paper) !important;
+  border-color: var(--erp-line) !important;
+  color: var(--erp-ink) !important;
+  white-space: normal;
+  border-radius: 5px;
+
+  &:hover {
+    border-color: var(--erp-brand) !important;
+    color: var(--erp-brand) !important;
+    background: var(--erp-tint) !important;
+  }
+}
+
+.composer {
+  flex-shrink: 0;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--erp-line);
+  background: var(--erp-paper);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.composerRow {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.textarea {
+  flex: 1;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.sendButton {
+  border-radius: 6px;
+  height: auto;
+  min-height: 42px;
+  min-width: 42px;
+}
+
+.composerHint {
+  font-size: 12px;
+  color: var(--erp-muted);
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}

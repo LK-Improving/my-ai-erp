@@ -1,0 +1,51 @@
+.root {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--erp-rail);
+}
+
+.card {
+  width: 100%;
+  max-width: 432px;
+  background: var(--erp-paper);
+  border: 1px solid var(--erp-line);
+  border-radius: 8px;
+}
+
+.heading {
+  margin-bottom: 28px;
+}
+
+.logo {
+  width: 44px;
+  height: 44px;
+  display: inline-grid;
+  place-items: center;
+  margin-bottom: 16px;
+  border-radius: 6px;
+  background: var(--erp-tint);
+  font-size: 25px;
+  color: var(--erp-brand);
+}
+
+.title {
+  margin-bottom: 4px !important;
+  font-size: 26px !important;
+  color: var(--erp-ink) !important;
+}
+
+.subtitle {
+  margin: 0 !important;
+  color: var(--erp-muted);
+}
+
+.submit {
+  margin-bottom: 0;
+
+  :global(.ant-btn) {
+    min-height: 44px;
+  }
+}

@@ -1,0 +1,211 @@
+/* 财务管理：经营台账视觉（白底、冷灰、克制蓝、浅底细线）。样式就近本域，不改共享布局与主题 token。 */
+.root {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pageHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.pageTitle {
+  margin: 0;
+  color: var(--erp-ink);
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+}
+
+.pageHint {
+  margin: 5px 0 0;
+  color: var(--erp-muted);
+  font-size: 14px;
+}
+
+.tabs {
+  :global(.ant-tabs-nav) {
+    margin-bottom: 14px;
+  }
+
+  :global(.ant-tabs-nav::before) {
+    border-bottom: 1px solid var(--erp-line);
+  }
+
+  :global(.ant-tabs-tab) {
+    padding: 10px 2px;
+    color: var(--erp-muted);
+    font-weight: 700;
+  }
+
+  :global(.ant-tabs-tab + .ant-tabs-tab) {
+    margin-left: 22px;
+  }
+
+  :global(.ant-tabs-tab-active .ant-tabs-tab-btn) {
+    color: var(--erp-brand);
+  }
+
+  :global(.ant-tabs-ink-bar) {
+    background: var(--erp-brand);
+    height: 2px;
+  }
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+}
+
+.search {
+  width: 260px;
+
+  @media (max-width: 560px) {
+    width: 100%;
+  }
+}
+
+.alert {
+  margin-bottom: 14px;
+  border-radius: 7px;
+
+  :global(.ant-alert-message) {
+    color: var(--erp-ink);
+    font-weight: 700;
+  }
+
+  :global(.ant-alert-description) {
+    color: var(--erp-muted);
+  }
+}
+
+.table {
+  min-width: 0;
+
+  @media (max-width: 880px) {
+    :global(.ant-table-content),
+    :global(.ant-table-body) {
+      overflow-x: auto;
+    }
+
+    :global(table) {
+      width: max-content;
+      min-width: 100%;
+    }
+
+    :global(.ant-table-thead > tr > th),
+    :global(.ant-table-tbody > tr > td) {
+      white-space: nowrap;
+    }
+  }
+
+  :global(.ant-table) {
+    font-size: 14px;
+  }
+
+  :global(.ant-table-thead > tr > th) {
+    padding-block: 8px;
+    border-bottom: 1px solid var(--erp-line);
+    background: #f1f4f8;
+    color: var(--erp-muted);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  :global(.ant-table-thead > tr > th::before) {
+    display: none;
+  }
+
+  :global(.ant-table-tbody > tr > td) {
+    padding-block: 7px;
+    border-bottom: 1px solid var(--erp-line);
+    color: var(--erp-ink);
+  }
+
+  :global(.ant-table-tbody > tr:hover > td) {
+    background: #f7f9fc;
+  }
+
+  :global(.ant-table-pagination) {
+    margin: 12px 0 0;
+    padding-block: 0;
+  }
+
+  :global(.ant-empty-description) {
+    color: var(--erp-muted);
+  }
+}
+
+.codeCell {
+  font-family: Consolas, 'SFMono-Regular', monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--erp-brand-strong);
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+  font-family: Consolas, 'SFMono-Regular', monospace;
+}
+
+.dateCell {
+  color: var(--erp-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+
+
+.badgeNeutral {
+  margin: 0;
+  border: 1px solid var(--erp-line);
+  border-radius: 5px;
+  background: #edf1f6;
+  color: #435168;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* 状态徽标：用 :global(.ant-tag) 提权，压过 AntD 预设色，统一到台账浅底细线。 */
+:global(.ant-tag).badgeGood {
+  margin: 0;
+  padding: 0 7px;
+  border: 1px solid #cfe0f6;
+  border-radius: 5px;
+  background: var(--erp-tint);
+  color: var(--erp-brand-strong);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+:global(.ant-tag).badgeWarn {
+  margin: 0;
+  padding: 0 7px;
+  border: 1px solid #f0dcbe;
+  border-radius: 5px;
+  background: var(--erp-warning-bg);
+  color: var(--erp-warning);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+:global(.ant-tag).badgeNeutral {
+  margin: 0;
+  padding: 0 7px;
+  border: 1px solid var(--erp-line);
+  border-radius: 5px;
+  background: #edf1f6;
+  color: #435168;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+}

@@ -1,0 +1,14 @@
+---
+description: "My AI ERP 的 Spring Boot 分层、销售只读试点、安全边界和验证规则"
+globs: "backend/src/**/*,backend/pom.xml"
+alwaysApply: false
+---
+
+# Spring 后端规则
+
+适用于 `backend/` 的 Java、配置、测试与 Maven 变更。Java 21 和 Spring Boot 3.5 使用 `com.ainativeerp` 包根。
+
+- `controller/sales` 承接 HTTP 与参数，`service/sales` 编排业务查询和只读事务，`mapper/sales` 负责 SQL 及选列。响应 VO 和数据库行实体分别维护。
+- `security/` 负责令牌校验及批准身份，`exception/` 维护响应错误形状。销售查询保留契约规定的租户条件、软删除过滤和金额精度。
+- 试点接口只能在 `sqlserver` 与 `sales-pilot` 同时启用时注册。保持默认拒绝、禁用 SQL 初始化、只读事务及现有批准清单边界。写入、迁移和切流需要独立确认。
+- Maven 测试从子项目根运行 `mvn -f backend/pom.xml verify`，也可用 `-Dtest=类名` 定向验证。实际 SQL Server 对照和回切沿用 [试点验收入口](../../docs/delivery/java-react-refactor/README.md) 的隔离流程。

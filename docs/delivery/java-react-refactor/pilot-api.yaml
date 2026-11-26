@@ -1,0 +1,198 @@
+openapi: 3.0.3
+info:
+  title: AiNativeERP P1 销售快照接口（隔离试点）
+  version: 0.2.0-pilot
+  description: |
+    本文档版本，不是 URL 版本；既有路径没有版本前缀。仅覆盖一个实际存在的只读 GET。
+    不覆盖 Dashboard/overview（缺快照时会生成快照并写库）、刷新、待办、其他业务或流式接口。
+    对照 DataAnalyticsControllers.cs、DataAnalyticsServices.cs、DataAnalytics.cs、BaseEntity.cs、
+    WebApi Program.cs 以及 GlobalExceptionHandler.cs；以下样例为合成示范，不是线上捕获。
+    兼容行为依据 P0 隔离 .NET 实测。新增 403 仅为 Java 试点的授权规则。
+servers:
+  - url: /
+    description: 同源入口
+paths:
+  /api/SalesDashboard/latest:
+    get:
+      operationId: getLatestSalesDashboard
+      summary: 读取最新销售快照
+      description: |
+        无请求体、路径参数或受支持的查询参数；验证 Bearer JWT，不新增查询参数拒绝规则。
+        按 StatDate 倒序取首条，不重新计算、不回填。没有快照时返回 404，不刷新。
+        返回全局快照，当前表无租户列。Java 试点和回切入口仅验证旧登录签发的 HS256 JWT，
+        校验签名、签发方、受众和有效期。验证成功后，
+        仅允许由服务端显式批准的用户名与 TenantId 组合读取。角色和租户权限本身不授予全局读取权。
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 直接返回销售快照实体，无 data/success 包装。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesDashboard'
+              example:
+                id: a2b88ec1-3333-4444-8888-aaaaaaaaaaaa
+                statDate: '2026-06-03T00:00:00'
+                totalOrders: 42
+                totalOrderAmount: '12500.25'
+                shippedOrders: 20
+                completedOrders: 10
+                totalCustomers: 25
+                newCustomers: 2
+                topProducts: '[]'
+                salesTrend: '[]'
+                growthRate: '-2.50'
+                createdAt: '2026-06-03T06:00:00'
+                createdBy: null
+                updatedAt: null
+                updatedBy: null
+                isDeleted: false
+        '401':
+          description: |
+            缺少凭据、无效令牌、令牌过期或使用 HS256 以外的算法时，返回空响应体的 401 和 WWW-Authenticate: Bearer。
+            P0 旧服务接受 HS384 的行为列为已批准的差异。Java 和隔离回切入口均返回 401。
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              example: Bearer
+        '403':
+          description: 令牌有效，但该身份没有获准读取全局快照。返回统一 JSON 错误。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              example:
+                status: 403
+                title: 无权访问
+                detail: 无权读取全局销售快照
+                instance: /api/SalesDashboard/latest
+                traceId: synthetic-snapshot-read-403
+                timestamp: '2026-06-03T06:01:00Z'
+        '404':
+          description: |
+            缺少销售快照时服务抛 KeyNotFoundException，由全局异常处理映射。不是成功的空快照。
+            P0 实测 Content-Type 为 application/json; charset=utf-8。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              example:
+                status: 404
+                title: 资源不存在
+                detail: 暂无销售看板数据
+                instance: /api/SalesDashboard/latest
+                traceId: synthetic-snapshot-read-404
+                timestamp: '2026-06-03T06:01:00Z'
+        '500':
+          description: 未分类的服务端异常。提供通用说明，使用 traceId 关联服务端日志。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              example:
+                status: 500
+                title: 服务器内部错误
+                detail: 示例故障，仅用于说明响应形状
+                instance: /api/SalesDashboard/latest
+                traceId: synthetic-snapshot-read-500
+                timestamp: '2026-06-03T06:01:00Z'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    SalesDashboard:
+      type: object
+      required:
+        - id
+        - statDate
+        - totalOrders
+        - totalOrderAmount
+        - shippedOrders
+        - completedOrders
+        - totalCustomers
+        - newCustomers
+        - topProducts
+        - salesTrend
+        - growthRate
+        - createdAt
+        - createdBy
+        - updatedAt
+        - updatedBy
+        - isDeleted
+      properties:
+        id:
+          type: string
+          format: uuid
+        statDate:
+          type: string
+          description: .NET DateTime 字符串；由 SQL datetime2 回读时可能不带时区，不能强行解释为 UTC。
+        totalOrders:
+          type: integer
+          format: int32
+        totalOrderAmount:
+          type: string
+          pattern: '^-?[0-9]+\.[0-9]{2}$'
+          description: SQL decimal(18,2)，Java 试点以两位小数的 JSON 字符串输出。
+        shippedOrders:
+          type: integer
+          format: int32
+        completedOrders:
+          type: integer
+          format: int32
+        totalCustomers:
+          type: integer
+          format: int32
+        newCustomers:
+          type: integer
+          format: int32
+        topProducts:
+          type: string
+          maxLength: 2000
+          description: 含 JSON 文本的字符串，不是数组字段。
+        salesTrend:
+          type: string
+          maxLength: 2000
+          description: 含 JSON 文本的字符串，不是数组字段。
+        growthRate:
+          type: string
+          pattern: '^-?[0-9]+\.[0-9]{2}$'
+          description: SQL decimal(18,2)，以两位小数的百分数值字符串输出，支持负增长。
+        createdAt:
+          type: string
+          description: .NET DateTime 字符串；SQL datetime2 不承载偏移。
+        createdBy:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          nullable: true
+          description: 同 createdAt；从未更新可为 null。
+        updatedBy:
+          type: string
+          nullable: true
+        isDeleted:
+          type: boolean
+    ProblemDetails:
+      type: object
+      description: 处理器设置的 ProblemDetails 字段；扩展字段不作为通用错误码。
+      required: [status, title, detail, instance, traceId, timestamp]
+      properties:
+        status:
+          type: integer
+          format: int32
+        title:
+          type: string
+        detail:
+          type: string
+        instance:
+          type: string
+        traceId:
+          type: string
+        timestamp:
+          type: string
+          format: date-time

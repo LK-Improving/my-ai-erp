@@ -1,0 +1,157 @@
+openapi: 3.0.3
+info:
+  title: AiNativeERP P2 销售订单与履约只读接口（隔离试点）
+  version: 0.1.0-p2-pilot
+  description: |
+    与旧 .NET 接口保持相同路由、字段和状态码。只读，不迁写入口。
+    金额字段以定点两位小数字符串返回（如 "12500.25"），避免 JavaScript 双精度丢失分位；
+    旧接口仍返回 JSON 数字，这是已批准的差异。前端必须按十进制解析，不得用 Number 累加。
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/SalesOrder:
+    get:
+      operationId: listSalesOrders
+      summary: 订单列表
+      description: |
+        可选 startDate、endDate 过滤 OrderDate。按 OrderDate 倒序返回。
+        仅返回当前令牌 TenantId 下的未删除订单，含客户名与明细行。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+        - name: endDate
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: 订单数组，无 data 包装。
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SalesOrder' }
+        '400':
+          description: 日期格式或区间无效。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401':
+          description: 缺少或无效 Bearer；空响应体加 WWW-Authenticate。
+        '403':
+          description: 已认证但缺少销售订单读取权限或主体字段缺失。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '500':
+          description: 未预期异常，通用错误说明。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /api/SalesOrder/{id}/fulfillment:
+    get:
+      operationId: getSalesOrderFulfillment
+      summary: 订单履约详情
+      description: |
+        按订单标识返回履约阶段和步骤。订单不属于当前租户、不存在或已删除时返回 404。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: 履约状态对象。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FulfillmentStatus' }
+        '401':
+          description: 缺少或无效 Bearer；空响应体加 WWW-Authenticate。
+        '403':
+          description: 已认证但缺少读取权限。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: 订单不存在、已删除或不属于当前租户。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '500':
+          description: 未预期异常，通用错误说明。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    SalesOrder:
+      type: object
+      required: [id, orderNumber, customerId, orderDate, status, totalAmount, discountAmount, taxAmount, netAmount, grossMargin, items]
+      properties:
+        id: { type: string, format: uuid }
+        orderNumber: { type: string }
+        customerId: { type: string, format: uuid }
+        customerName: { type: string, nullable: true }
+        orderDate: { type: string, format: date-time }
+        deliveryDate: { type: string, format: date-time, nullable: true }
+        status: { type: string, enum: [Draft, PendingApproval, Approved, Processing, Shipped, Delivered, Completed, Cancelled, Rejected] }
+        totalAmount: { type: string, description: 定点两位小数金额字符串, example: '12500.25' }
+        discountAmount: { type: string, description: 定点两位小数金额字符串, example: '12500.25' }
+        taxAmount: { type: string, description: 定点两位小数金额字符串, example: '12500.25' }
+        netAmount: { type: string, description: 定点两位小数金额字符串, example: '12500.25' }
+        grossMargin: { type: string, description: 定点两位小数金额字符串, example: '12500.25' }
+        salesPerson: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SalesOrderItem' }
+    SalesOrderItem:
+      type: object
+      required: [productId, quantity, unitPrice, discount, lineTotal]
+      properties:
+        productId: { type: string, format: uuid }
+        productName: { type: string, nullable: true }
+        quantity: { type: integer }
+        unitPrice: { type: string, description: 定点两位小数金额字符串, example: '50.25' }
+        discount: { type: string, description: 定点两位小数金额字符串, example: '50.25' }
+        lineTotal: { type: string, description: 定点两位小数金额字符串, example: '50.25' }
+    FulfillmentStatus:
+      type: object
+      required: [orderId, orderNumber, fulfillmentStage, isCompleted, steps]
+      properties:
+        orderId: { type: string, format: uuid }
+        orderNumber: { type: string }
+        fulfillmentStage: { type: string }
+        isCompleted: { type: boolean }
+        steps:
+          type: array
+          items: { $ref: '#/components/schemas/FulfillmentStep' }
+    FulfillmentStep:
+      type: object
+      required: [stepName, status, remark]
+      properties:
+        stepName: { type: string }
+        status: { type: string }
+        completedAt: { type: string, format: date-time, nullable: true }
+        remark: { type: string }
+    Problem:
+      type: object
+      required: [status, title, detail, instance, traceId, timestamp]
+      properties:
+        status: { type: integer }
+        title: { type: string }
+        detail: { type: string }
+        instance: { type: string }
+        traceId: { type: string }
+        timestamp: { type: string, format: date-time }

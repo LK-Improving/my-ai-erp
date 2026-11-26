@@ -1,0 +1,84 @@
+.root {
+  display: flex;
+  height: calc(100vh - var(--erp-header));
+  min-height: 420px;
+  margin: -24px calc(var(--erp-gutter) * -1);
+  background: var(--erp-paper);
+  color: var(--erp-ink);
+
+  @media (max-width: 880px) {
+    height: auto;
+    min-height: calc(100vh - var(--erp-header) - 32px);
+    margin: -16px calc(var(--erp-gutter) * -1);
+  }
+
+  @media (max-width: 560px) {
+    /* 窄窗把会话列表收成顶部一条，不横向挤压对话区。 */
+    flex-direction: column;
+  }
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--erp-paper);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px var(--erp-gutter) 8px;
+}
+
+.scrollInner {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.composer {
+  padding: 12px var(--erp-gutter) 16px;
+  background: var(--erp-paper);
+  border-top: 1px solid var(--erp-line);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.composerInner {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+.textarea {
+  flex: 1 1 auto;
+  font-size: 14px;
+  line-height: 1.55;
+  resize: none;
+  min-width: 0;
+}
+
+.sendButton {
+  height: auto;
+  /* 发送与停止保持同一行高，保证停止按钮可读、可点。 */
+  min-height: 42px;
+  min-width: 84px;
+  flex: 0 0 auto;
+}
+
+.hint {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  font-size: 12px;
+  color: var(--erp-muted);
+}

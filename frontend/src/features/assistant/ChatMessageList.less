@@ -1,0 +1,70 @@
+/* 对话区：白底、细线、克制蓝。查询结果用文字与分隔线区分，不靠高饱和气泡传义。 */
+.messages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.userRow {
+  justify-content: flex-end;
+}
+
+.bubble {
+  max-width: 88%;
+  min-width: 0;
+  padding: 12px 16px;
+  border-radius: 7px;
+  background: var(--erp-paper, #fff);
+  border: 1px solid var(--erp-line, #dce3ec);
+  color: var(--erp-ink, #192233);
+  overflow-wrap: anywhere;
+  box-shadow: none;
+
+  &[data-role='user'] {
+    background: var(--erp-tint, #eaf2ff);
+    border-color: #c8dbf7;
+    color: var(--erp-ink, #192233);
+    white-space: pre-wrap;
+  }
+}
+
+/* 侧栏更窄：收紧内边距，仍保持同一套白底 + 细线语言。 */
+.sidebar .bubble {
+  max-width: 94%;
+  padding: 8px 12px;
+
+  &[data-role='user'] {
+    background: var(--erp-tint, #eaf2ff);
+  }
+}
+
+.meta {
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--erp-muted, #546174);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px;
+  font-size: 12px;
+  color: var(--erp-muted, #546174);
+}
+
+.bubbleFeedback {
+  color: var(--erp-muted, #546174);
+}
+
+.streaming::after {
+  content: '▍';
+  color: var(--erp-brand, #155bb9);
+}
