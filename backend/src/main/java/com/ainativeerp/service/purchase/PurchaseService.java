@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import com.ainativeerp.exception.PurchaseFailures;
+import com.ainativeerp.mapper.inventory.InventoryMapper;
 import com.ainativeerp.mapper.purchase.PurchaseMapper;
 import com.ainativeerp.model.masterdata.vo.MasterDataPage;
 import com.ainativeerp.model.masterdata.vo.MasterDataResponse;
@@ -32,8 +33,9 @@ import org.springframework.transaction.annotation.Transactional;
 class PurchaseConfiguration {
 
     @Bean
-    PurchaseService purchaseService(PurchaseMapper purchase, SalesPilotAllowList allowList, ObjectMapper objectMapper) {
-        return new PurchaseService(purchase, allowList, objectMapper);
+    PurchaseService purchaseService(
+            PurchaseMapper purchase, InventoryMapper inventory, SalesPilotAllowList allowList, ObjectMapper objectMapper) {
+        return new PurchaseService(purchase, inventory, allowList, objectMapper);
     }
 }
 
@@ -43,11 +45,18 @@ public class PurchaseService {
     private static final LocalDateTime MIN_TIMESTAMP = LocalDateTime.of(1, 1, 1, 0, 0);
 
     private final PurchaseMapper purchase;
+    private final InventoryMapper inventory;
     private final SalesPilotAllowList allowList;
     private final ObjectMapper objectMapper;
 
     public PurchaseService(PurchaseMapper purchase, SalesPilotAllowList allowList, ObjectMapper objectMapper) {
+        this(purchase, null, allowList, objectMapper);
+    }
+
+    public PurchaseService(
+            PurchaseMapper purchase, InventoryMapper inventory, SalesPilotAllowList allowList, ObjectMapper objectMapper) {
         this.purchase = purchase;
+        this.inventory = inventory;
         this.allowList = allowList;
         this.objectMapper = objectMapper;
     }
@@ -295,11 +304,83 @@ public class PurchaseService {
         if (purchase.completePurchaseReceipt(receiptId, updatedAt) != 1) {
             throw new PurchaseFailures.Conflict("只有待收货或部分收货的收货单才能完成");
         }
+        postReceipt(receiptId, updatedAt);
         String orderId = purchase.purchaseReceiptOrderId(receiptId);
         if (orderId != null && !orderId.isBlank()) {
             purchase.refreshPurchaseOrderReceiptStatus(orderId, updatedAt);
         }
         return MasterDataResponse.ok(receiptView(receiptId), "收货完成");
+    }
+
+    private void postReceipt(String receiptId, LocalDateTime updatedAt) {
+        JsonNode lines = readArray(purchase.receiptPostingLines(receiptId));
+        if (lines.isEmpty()) {
+            throw new PurchaseFailures.Conflict("收货单没有明细");
+        }
+        String warehouseCode = lines.get(0).path("warehouseCode").asText("");
+        String warehouseId = purchase.warehouseId(warehouseCode);
+        if (warehouseId == null || warehouseId.isBlank()) {
+            throw new PurchaseFailures.Conflict("仓库编码不存在: " + warehouseCode);
+        }
+        for (JsonNode line : lines) {
+            BigDecimal quantity = decimal(line, "quantity");
+            BigDecimal qualified = decimal(line, "qualifiedQuantity");
+            requireWhole(quantity, "收货数量");
+            requireWhole(qualified, "合格数量");
+            if (qualified.compareTo(quantity) > 0) {
+                throw new PurchaseFailures.Conflict("合格数量不能超过收货数量");
+            }
+            String orderItemId = line.path("orderItemId").asText();
+            if (purchase.addReceivedQuantity(orderItemId, quantity, updatedAt) != 1) {
+                throw new PurchaseFailures.Conflict("收货数量超过采购订单剩余数量");
+            }
+            if (qualified.signum() > 0) {
+                receiveStock(line, warehouseId, qualified, updatedAt);
+            }
+        }
+    }
+
+    private void receiveStock(JsonNode line, String warehouseId, BigDecimal qualified, LocalDateTime updatedAt) {
+        if (inventory == null) {
+            throw new IllegalStateException("库存服务未配置");
+        }
+        String productId = line.path("productId").asText();
+        int delta = qualified.intValueExact();
+        String balanceJson = inventory.findBalance(productId, warehouseId);
+        if (balanceJson == null || balanceJson.isBlank()) {
+            inventory.insertBalance(UUID.randomUUID().toString(), updatedAt, updatedAt, productId, delta, warehouseId);
+        } else {
+            ObjectNode balance = object(balanceJson, warehouseId);
+            int onHand = balance.path("quantityOnHand").asInt();
+            if ((long) onHand + delta > Integer.MAX_VALUE) {
+                throw new PurchaseFailures.Conflict("库存余额超出整数范围");
+            }
+            if (inventory.addOnHand(balance.path("id").asText(), delta, onHand, updatedAt) != 1) {
+                throw new PurchaseFailures.Conflict("库存余额已变化，请重试");
+            }
+        }
+        inventory.insertTransaction(
+                UUID.randomUUID().toString(), updatedAt, line.path("operator").asText("System"), productId,
+                qualified, line.path("receiptNo").asText(""), "PurchaseReceipt", "采购入库", updatedAt,
+                "IN" + UUID.randomUUID().toString().substring(0, 8), 0, BigDecimal.ZERO, warehouseId);
+    }
+
+    private static BigDecimal decimal(JsonNode line, String field) {
+        JsonNode value = line.get(field);
+        if (value == null || value.isNull() || !value.isNumber() && !value.isTextual()) {
+            throw new PurchaseFailures.BadRequest(field + " 不是有效数量");
+        }
+        try {
+            return new BigDecimal(value.asText());
+        } catch (NumberFormatException ex) {
+            throw new PurchaseFailures.BadRequest(field + " 不是有效数量");
+        }
+    }
+
+    private static void requireWhole(BigDecimal value, String field) {
+        if (value.signum() < 0 || value.stripTrailingZeros().scale() > 0) {
+            throw new PurchaseFailures.Conflict(field + " 必须是非负整数");
+        }
     }
 
     @Transactional(readOnly = true)

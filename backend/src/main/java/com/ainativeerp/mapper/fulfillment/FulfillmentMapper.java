@@ -37,7 +37,7 @@ public interface FulfillmentMapper {
 
     @Select("""
             SELECT to_jsonb(row_data)::text FROM (
-                SELECT "QuantityOnHand" AS "onHand", "QuantityReserved" AS "reserved",
+                SELECT "Id"::text AS "id", "QuantityOnHand" AS "onHand", "QuantityReserved" AS "reserved",
                     COUNT(*) OVER () AS "matchingBalances"
                 FROM "InventoryBalances"
                 WHERE "ProductId" = CAST(#{productId} AS uuid)
@@ -78,8 +78,18 @@ public interface FulfillmentMapper {
             UPDATE "SalesOrders"
             SET "Status" = 2, "UpdatedAt" = #{updatedAt,jdbcType=TIMESTAMP}
             WHERE "Id" = CAST(#{id} AS uuid) AND "TenantId" = CAST(#{tenantId} AS uuid)
-              AND "IsDeleted" = FALSE
+              AND "IsDeleted" = FALSE AND "Status" IN (0, 1)
             """)
     int approveOrder(@Param("id") String id, @Param("tenantId") String tenantId,
                      @Param("updatedAt") LocalDateTime updatedAt);
+
+    @Update("""
+            UPDATE "InventoryBalances"
+            SET "QuantityReserved" = "QuantityReserved" + #{quantity},
+                "UpdatedAt" = #{updatedAt,jdbcType=TIMESTAMP}
+            WHERE "Id" = CAST(#{id} AS uuid)
+              AND "IsDeleted" = FALSE
+              AND "QuantityOnHand" - "QuantityReserved" >= #{quantity}
+            """)
+    int reserve(@Param("id") String id, @Param("quantity") int quantity, @Param("updatedAt") LocalDateTime updatedAt);
 }

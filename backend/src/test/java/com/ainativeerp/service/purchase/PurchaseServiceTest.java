@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 import com.ainativeerp.exception.PurchaseFailures;
+import com.ainativeerp.mapper.inventory.InventoryMapper;
 import com.ainativeerp.mapper.purchase.PurchaseMapper;
 import com.ainativeerp.security.SalesPilotAllowList;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -202,6 +203,32 @@ class PurchaseServiceTest {
                 .hasMessage("只有待收货或部分收货的收货单才能完成");
         verify(mapper, never()).completePurchaseReceipt(any(), any());
         verify(mapper, never()).refreshPurchaseOrderReceiptStatus(any(), any());
+    }
+
+    @Test
+    void completingReceiptPostsQualifiedStockAndReceivedQuantity() {
+        InventoryMapper inventory = mock(InventoryMapper.class);
+        PurchaseService posting = new PurchaseService(
+                mapper, inventory, SalesPilotAllowList.parse(USER + "@" + TENANT), json);
+        when(mapper.purchaseReceiptStatus(ID)).thenReturn(0);
+        when(mapper.completePurchaseReceipt(eq(ID), any())).thenReturn(1);
+        when(mapper.receiptPostingLines(ID)).thenReturn("""
+                [{"orderItemId":"%s","productId":"%s","quantity":2,"qualifiedQuantity":2,"warehouseCode":"WH001","receiptNo":"RC1","operator":"buyer"}]
+                """.formatted(ID, ID));
+        when(mapper.warehouseId("WH001")).thenReturn(ID);
+        when(mapper.addReceivedQuantity(eq(ID), any(), any())).thenReturn(1);
+        when(inventory.findBalance(ID, ID)).thenReturn(null);
+        when(mapper.purchaseReceiptOrderId(ID)).thenReturn(ID);
+        when(mapper.findPurchaseReceipt(ID)).thenReturn("{\"id\":\"" + ID + "\"}");
+        when(mapper.findPurchaseReceiptItems(ID)).thenReturn("[]");
+
+        posting.completePurchaseReceipt(USER, TENANT, ID);
+
+        verify(mapper).addReceivedQuantity(eq(ID), eq(new BigDecimal("2")), any());
+        verify(inventory).insertBalance(any(), any(), any(), eq(ID), eq(2), eq(ID));
+        verify(inventory).insertTransaction(
+                any(), any(), eq("buyer"), eq(ID), eq(new BigDecimal("2")), eq("RC1"),
+                eq("PurchaseReceipt"), eq("采购入库"), any(), any(), eq(0), eq(BigDecimal.ZERO), eq(ID));
     }
 
     @Test

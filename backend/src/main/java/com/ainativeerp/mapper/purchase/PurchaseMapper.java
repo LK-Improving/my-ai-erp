@@ -323,6 +323,36 @@ public interface PurchaseMapper {
     int refreshPurchaseOrderReceiptStatus(@Param("id") String id, @Param("updatedAt") LocalDateTime updatedAt);
 
     @Select("""
+            SELECT COALESCE(jsonb_agg(to_jsonb(row_data)), '[]'::jsonb)::text FROM (
+                SELECT i."PurchaseOrderItemId"::text AS "orderItemId", i."ProductId"::text AS "productId",
+                    i."Quantity" AS "quantity", i."QualifiedQuantity" AS "qualifiedQuantity",
+                    r."WarehouseCode" AS "warehouseCode", r."ReceiptNo" AS "receiptNo", r."Operator" AS "operator"
+                FROM "PurchaseReceiptItems" i
+                JOIN "PurchaseReceipts" r ON r."Id" = i."ReceiptId"
+                WHERE i."ReceiptId" = CAST(#{id} AS uuid) AND i."IsDeleted" = FALSE AND r."IsDeleted" = FALSE
+            ) row_data
+            """)
+    String receiptPostingLines(@Param("id") String id);
+
+    @Select("""
+            SELECT "Id"::text FROM "Warehouses"
+            WHERE "WarehouseCode" = #{code} AND "IsDeleted" = FALSE
+            ORDER BY "Id"
+            LIMIT 1
+            """)
+    String warehouseId(@Param("code") String code);
+
+    @Update("""
+            UPDATE "PurchaseOrderItems"
+            SET "ReceivedQuantity" = "ReceivedQuantity" + #{quantity},
+                "UpdatedAt" = #{updatedAt,jdbcType=TIMESTAMP}
+            WHERE "Id" = CAST(#{id} AS uuid) AND "IsDeleted" = FALSE
+              AND "ReceivedQuantity" + #{quantity} <= "Quantity"
+            """)
+    int addReceivedQuantity(
+            @Param("id") String id, @Param("quantity") BigDecimal quantity, @Param("updatedAt") LocalDateTime updatedAt);
+
+    @Select("""
             SELECT to_jsonb(row_data)::text FROM (
                 SELECT r."Id" AS "id", r."ReceiptNo" AS "receiptNo", r."PurchaseOrderId" AS "purchaseOrderId",
                     o."OrderNo" AS "purchaseOrderNo",

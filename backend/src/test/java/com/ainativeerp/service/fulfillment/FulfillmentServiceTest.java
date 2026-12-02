@@ -3,6 +3,7 @@ package com.ainativeerp.service.fulfillment;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -112,14 +113,17 @@ class FulfillmentServiceTest {
 
     @Test
     void enoughStockOnlyApprovesAndAnExistingDraftIsNotDuplicated() {
-        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":2}");
+        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":0}");
         when(mapper.findItems(ID)).thenReturn(
                 "[{\"productId\":\"" + PRODUCT + "\",\"productName\":\"螺栓\",\"quantity\":2}]");
-        when(mapper.findBalance(PRODUCT, TENANT)).thenReturn("{\"onHand\":2,\"reserved\":0}");
+        when(mapper.findBalance(PRODUCT, TENANT)).thenReturn(
+                "{\"id\":\"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb\",\"onHand\":2,\"reserved\":0,\"matchingBalances\":1}");
+        when(mapper.reserve(eq("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"), eq(2), any())).thenReturn(1);
         when(mapper.approveOrder(eq(ID), eq(TENANT), any())).thenReturn(1);
 
         FulfillmentService.Result reserved = service.confirm(USER, TENANT, ID);
-        assertThat(reserved.actions()).containsExactly("库存检查通过，尚未预留库存");
+        assertThat(reserved.actions()).containsExactly("库存已预留");
+        verify(mapper).reserve(eq("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"), eq(2), any());
         verify(mapper, never()).insertProduction(any(), any(), any(), any(), any(), any());
 
         when(mapper.findBalance(PRODUCT, TENANT)).thenReturn(null);
@@ -140,6 +144,18 @@ class FulfillmentServiceTest {
 
         assertThat(result.success()).isFalse();
         assertThat(result.errors()).contains("履约失败: 产品库存存在多条可见余额，请先确认仓库及共享库存口径");
+        verify(mapper, never()).approveOrder(any(), any(), any());
+    }
+
+    @Test
+    void confirmedOrderDoesNotReserveAgain() {
+        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":2}");
+
+        FulfillmentService.Result result = service.confirm(USER, TENANT, ID);
+
+        assertThat(result.success()).isTrue();
+        assertThat(result.actions()).containsExactly("订单已确认，未重复预留库存");
+        verify(mapper, never()).reserve(any(), anyInt(), any());
         verify(mapper, never()).approveOrder(any(), any(), any());
     }
 

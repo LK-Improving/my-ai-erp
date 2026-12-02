@@ -19,6 +19,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Configuration(proxyBeanMethods = false)
 @Profile("postgres & sales-pilot & master-data-pilot")
@@ -66,6 +68,12 @@ public class FulfillmentService {
                 result.errors.add("订单状态不允许履约: " + statusName(status));
                 return result;
             }
+            if (status == 2) {
+                result.success = true;
+                result.message = CONFIRMED;
+                result.actions.add("订单已确认，未重复预留库存");
+                return result;
+            }
             List<Shortage> shortages = shortages(orderId, tenantId);
             if (!shortages.isEmpty()) {
                 for (Shortage shortage : shortages) {
@@ -83,19 +91,37 @@ public class FulfillmentService {
                             + shortage.shortage() + ")");
                 }
             } else {
-                result.actions.add("库存检查通过，尚未预留库存");
+                reserve(orderId, tenantId);
+                result.actions.add("库存已预留");
             }
             if (fulfillment.approveOrder(orderId, tenantId, LocalDateTime.now(ZoneOffset.UTC)) == 0) {
-                result.errors.add("订单不存在: " + orderId);
-                return result;
+                throw new IllegalStateException("订单状态已变化，未重复预留");
             }
             result.success = true;
             result.message = CONFIRMED;
         } catch (RuntimeException ex) {
             result.success = false;
             result.errors.add("履约失败: " + ex.getMessage());
+            if (TransactionSynchronizationManager.isActualTransactionActive()) {
+                TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            }
         }
         return result;
+    }
+
+    private void reserve(String orderId, String tenantId) {
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        for (JsonNode item : array(fulfillment.findItems(orderId))) {
+            String productId = item.path("productId").asText();
+            int quantity = item.path("quantity").asInt();
+            JsonNode balance = object(fulfillment.findBalance(productId, tenantId));
+            if (balance == null || balance.path("matchingBalances").asInt() > 1 || !balance.hasNonNull("id")) {
+                throw new IllegalStateException("产品库存存在多条可见余额，请先确认仓库及共享库存口径");
+            }
+            if (fulfillment.reserve(balance.path("id").asText(), quantity, now) != 1) {
+                throw new IllegalStateException("可用库存不足，无法预留");
+            }
+        }
     }
 
     @Transactional(readOnly = true)
