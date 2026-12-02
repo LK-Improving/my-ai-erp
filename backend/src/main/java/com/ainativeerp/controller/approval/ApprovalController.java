@@ -8,7 +8,6 @@ import com.ainativeerp.exception.ApprovalFailures;
 import com.ainativeerp.exception.ChatFailures;
 import com.ainativeerp.model.masterdata.vo.MasterDataResponse;
 import com.ainativeerp.model.tool.ToolIdentity;
-import com.ainativeerp.security.PilotSubject;
 import com.ainativeerp.service.approval.ApprovalService;
 import com.ainativeerp.service.chat.ChatIdentityResolver;
 import com.ainativeerp.service.tool.ToolPermissionGuard;
@@ -50,16 +49,21 @@ public class ApprovalController {
             JwtAuthenticationToken authentication,
             @RequestParam(required = false) String userId,
             HttpServletResponse response) throws IOException {
-        PilotSubject subject = PilotSubject.from(authentication.getToken());
-        respond(response, () -> MasterDataResponse.ok(
-                approvals.pending(subject.username(), subject.tenantId(), userId)));
+        respond(response, () -> {
+            ToolIdentity identity = reader(authentication);
+            return MasterDataResponse.ok(approvals.pending(identity.userId(), identity.tenantId(), userId,
+                    permissions.hasExplicitPermissions(identity, List.of("Workflow.Approve"))));
+        });
     }
 
     @GetMapping({"/api/approval/{id}", "/api/Approval/{id}"})
     void find(JwtAuthenticationToken authentication, @PathVariable String id, HttpServletResponse response)
             throws IOException {
-        PilotSubject subject = PilotSubject.from(authentication.getToken());
-        respond(response, () -> MasterDataResponse.ok(approvals.get(subject.username(), subject.tenantId(), id)));
+        respond(response, () -> {
+            ToolIdentity identity = reader(authentication);
+            return MasterDataResponse.ok(approvals.get(identity.userId(), identity.tenantId(), id,
+                    permissions.hasExplicitPermissions(identity, List.of("Workflow.Approve"))));
+        });
     }
 
     @PostMapping({"/api/approval/{id}/approve", "/api/Approval/{id}/approve"})
@@ -82,6 +86,14 @@ public class ApprovalController {
             return MasterDataResponse.ok(approvals.reject(subject.userId(), subject.tenantId(), id,
                     comment(body(request), "拒绝")), "已驳回");
         });
+    }
+
+    private ToolIdentity reader(JwtAuthenticationToken authentication) {
+        try {
+            return identities.resolve(authentication, false).toolIdentity();
+        } catch (ChatFailures.ChatAccessDenied ex) {
+            throw new ApprovalFailures.AccessDenied();
+        }
     }
 
     private ToolIdentity approver(JwtAuthenticationToken authentication) {

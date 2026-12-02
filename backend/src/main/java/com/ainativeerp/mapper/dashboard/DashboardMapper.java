@@ -333,10 +333,7 @@ public interface DashboardMapper {
     DashboardFacts.BalanceStats inventoryBalance();
 
     @Select("""
-            SELECT
-                COUNT(*)::int AS totalProducts,
-                COALESCE(SUM("StandardPrice"), 0) AS totalValue,
-                COUNT(*) FILTER (WHERE "SafetyStockLevel" > 50)::int AS lowStockProducts
+            SELECT COUNT(*)::int AS totalProducts
             FROM "Products"
             WHERE "IsDeleted" = FALSE
             """)

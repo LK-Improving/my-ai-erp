@@ -48,15 +48,15 @@ public class AuditService {
 
     @Transactional(readOnly = true)
     public ObjectNode query(String username, String tenantId, JsonNode body) {
-        authorize(username, tenantId);
-        Filter filter = filter(body);
+        String callerTenant = authorize(username, tenantId);
+        Filter filter = filter(body, callerTenant);
         return page(filter, filter.pageIndex(), filter.pageSize());
     }
 
     @Transactional(readOnly = true)
     public ObjectNode statistics(String username, String tenantId, String startDate, String endDate) {
-        authorize(username, tenantId);
-        Filter filter = new Filter(null, null, null, null, date(startDate, "startDate"), date(endDate, "endDate"), 0,
+        String callerTenant = authorize(username, tenantId);
+        Filter filter = new Filter(callerTenant, null, null, null, date(startDate, "startDate"), date(endDate, "endDate"), 0,
                 STATISTICS_PAGE_SIZE);
         ObjectNode page = page(filter, 0, STATISTICS_PAGE_SIZE);
         ObjectNode data = (ObjectNode) page.get("data");
@@ -78,8 +78,11 @@ public class AuditService {
 
     @Transactional(readOnly = true)
     public ObjectNode find(String username, String tenantId, String id) {
-        authorize(username, tenantId);
-        String json = audit.findById(id);
+        String callerTenant = authorize(username, tenantId);
+        if (uuid(id) == null) {
+            return null;
+        }
+        String json = audit.findById(id, callerTenant);
         if (json == null || json.isBlank()) {
             return null;
         }
@@ -107,7 +110,7 @@ public class AuditService {
         return body;
     }
 
-    private Filter filter(JsonNode body) {
+    private Filter filter(JsonNode body, String callerTenant) {
         JsonNode node = body == null || body.isNull() ? objectMapper.createObjectNode() : body;
         if (!node.isObject()) {
             throw new AuditFailures.BadRequest("请求体必须是 JSON 对象");
@@ -118,7 +121,7 @@ public class AuditService {
             throw new AuditFailures.BadRequest("分页不能小于 0");
         }
         return new Filter(
-                tenant(node.get("tenantId")),
+                callerTenant,
                 text(node.get("userId")),
                 text(node.get("action")),
                 text(node.get("entityType")),
@@ -159,20 +162,25 @@ public class AuditService {
         }
     }
 
-    private void authorize(String username, String tenantId) {
+    private String authorize(String username, String tenantId) {
         if (!allowList.permits(username, tenantId)) {
             throw new AuditFailures.AccessDenied();
         }
+        String parsed = uuid(tenantId);
+        if (parsed == null) {
+            throw new AuditFailures.AccessDenied();
+        }
+        return parsed;
     }
 
-    private static String tenant(JsonNode node) {
-        String value = text(node);
+    private static String uuid(String value) {
         if (value == null) {
             return null;
         }
         try {
-            return UUID.fromString(value).toString();
-        } catch (RuntimeException ex) {
+            String parsed = UUID.fromString(value).toString();
+            return parsed.equalsIgnoreCase(value) ? parsed : null;
+        } catch (IllegalArgumentException ex) {
             return null;
         }
     }

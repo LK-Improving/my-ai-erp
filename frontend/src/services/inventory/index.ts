@@ -40,7 +40,7 @@ export type InventoryRow = {
   value: number;
 };
 
-/** 出入库记录行：数量取绝对值，类型按旧版字典翻译。 */
+/** 出入库记录行：数量取绝对值，类型按交易枚举翻译。 */
 export type InventoryTransactionRow = {
   key: string;
   date: string;
@@ -55,12 +55,12 @@ export type InventorySnapshot = {
   transactions: InventoryTransactionRow[];
 };
 
-/** 旧版 TXN_TYPE_LABELS：0 入库 / 1 出库 / 2 调整 / 3 调拨。 */
+/** 交易类型：0 入库 / 1 出库 / 2 调拨 / 3 调整。 */
 export const TXN_TYPE_LABELS: Record<string, string> = {
   '0': '入库',
   '1': '出库',
-  '2': '调整',
-  '3': '调拨',
+  '2': '调拨',
+  '3': '调整',
 };
 
 /** 汇总口径：按 productId 累加流水数量，负数与小数按旧版规则截断为非负整数。 */

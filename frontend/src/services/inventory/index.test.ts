@@ -64,7 +64,7 @@ describe('库存域服务', () => {
     });
   });
 
-  it('出入库记录：数量取绝对值、类型按旧字典翻译、关联缺失回落占位', () => {
+  it('出入库记录：数量取绝对值、类型按交易枚举翻译、关联缺失回落占位', () => {
     const rows = buildTransactionRows([
       ...TRANSACTIONS,
       {
@@ -85,9 +85,12 @@ describe('库存域服务', () => {
       quantity: 4,
       warehouse: '-',
     });
-    expect(rows[4]).toMatchObject({ product: '合成螺丝', type: '调拨', quantity: 2, warehouse: '合成主仓' });
+    expect(rows[3].type).toBe('调拨');
+    expect(rows[4]).toMatchObject({ product: '合成螺丝', type: '调整', quantity: 2, warehouse: '合成主仓' });
     expect(rows[5]).toMatchObject({ product: '-', type: '99', warehouse: '-' });
-    expect(TXN_TYPE_LABELS).toEqual({ '0': '入库', '1': '出库', '2': '调整', '3': '调拨' });
+    expect(TXN_TYPE_LABELS).toEqual({ '0': '入库', '1': '出库', '2': '调拨', '3': '调整' });
+    expect(buildTransactionRows([{ id: 's-2', type: '2' }, { id: 's-3', type: '3' }]).map((row) => row.type))
+      .toEqual(['调拨', '调整']);
   });
 
   it('并发拉取两个只读资源，带 Bearer 且兼容 items 包装', async () => {

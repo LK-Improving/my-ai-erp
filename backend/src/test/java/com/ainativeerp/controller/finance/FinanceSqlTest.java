@@ -70,6 +70,23 @@ class FinanceSqlTest {
                 .contains("\"TotalAmount\" + \"TaxAmount\"");
     }
 
+    @Test
+    void paymentUpdatesGuardTheCurrentBalanceAtomically() throws Exception {
+        assertPaymentGuard("applyInvoicePayment", "\"PaidAmount\"", "\"TotalAmount\" + \"TaxAmount\"", 3);
+        String invoiceUpdate = sql(FinanceMapper.class.getMethod("applyInvoicePayment", parameterTypes("applyInvoicePayment")));
+        assertThat(invoiceUpdate.substring(invoiceUpdate.indexOf("WHERE"))).contains("\"Status\" <> 5");
+        assertPaymentGuard("applyReceivablePayment", "\"ReceivedAmount\"", "\"ReceivableAmount\"", 2);
+        assertPaymentGuard("applyPayablePayment", "\"PaidAmount\"", "\"PayableAmount\"", 2);
+    }
+
+    private static void assertPaymentGuard(String name, String paid, String total, int settled) throws Exception {
+        String update = sql(FinanceMapper.class.getMethod(name, parameterTypes(name)));
+        String where = update.substring(update.indexOf("WHERE"));
+        assertThat(where).contains("\"Status\" <> " + settled)
+                .contains("#{amount,jdbcType=NUMERIC} > 0")
+                .contains(paid + " + #{amount,jdbcType=NUMERIC} <= " + total);
+    }
+
     private static Class<?>[] parameterTypes(String name) throws Exception {
         for (Method method : FinanceMapper.class.getDeclaredMethods()) {
             if (method.getName().equals(name)) {

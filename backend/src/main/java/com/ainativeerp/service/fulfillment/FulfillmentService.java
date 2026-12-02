@@ -55,7 +55,7 @@ public class FulfillmentService {
         authorize(username, tenantId);
         Result result = new Result(orderId);
         try {
-            JsonNode order = object(fulfillment.findOrder(orderId));
+            JsonNode order = object(fulfillment.findOrder(orderId, tenantId));
             if (order == null) {
                 result.errors.add("订单不存在: " + orderId);
                 return result;
@@ -66,7 +66,7 @@ public class FulfillmentService {
                 result.errors.add("订单状态不允许履约: " + statusName(status));
                 return result;
             }
-            List<Shortage> shortages = shortages(orderId);
+            List<Shortage> shortages = shortages(orderId, tenantId);
             if (!shortages.isEmpty()) {
                 for (Shortage shortage : shortages) {
                     String existing = fulfillment.findDraftProduction(shortage.productId());
@@ -83,9 +83,9 @@ public class FulfillmentService {
                             + shortage.shortage() + ")");
                 }
             } else {
-                result.actions.add("✓ 库存预留成功");
+                result.actions.add("库存检查通过，尚未预留库存");
             }
-            if (fulfillment.approveOrder(orderId, LocalDateTime.now(ZoneOffset.UTC)) == 0) {
+            if (fulfillment.approveOrder(orderId, tenantId, LocalDateTime.now(ZoneOffset.UTC)) == 0) {
                 result.errors.add("订单不存在: " + orderId);
                 return result;
             }
@@ -101,7 +101,7 @@ public class FulfillmentService {
     @Transactional(readOnly = true)
     public ObjectNode status(String username, String tenantId, String orderId) {
         authorize(username, tenantId);
-        JsonNode order = object(fulfillment.findOrder(orderId));
+        JsonNode order = object(fulfillment.findOrder(orderId, tenantId));
         if (order == null) {
             throw new FulfillmentFailures.Missing("订单不存在: " + orderId);
         }
@@ -160,12 +160,15 @@ public class FulfillmentService {
         return body;
     }
 
-    private List<Shortage> shortages(String orderId) {
+    private List<Shortage> shortages(String orderId, String tenantId) {
         List<Shortage> shortages = new ArrayList<>();
         for (JsonNode item : array(fulfillment.findItems(orderId))) {
             String productId = item.path("productId").asText();
             int quantity = item.path("quantity").asInt();
-            JsonNode balance = object(fulfillment.findBalance(productId));
+            JsonNode balance = object(fulfillment.findBalance(productId, tenantId));
+            if (balance != null && balance.path("matchingBalances").asInt() > 1) {
+                throw new IllegalStateException("产品库存存在多条可见余额，请先确认仓库及共享库存口径");
+            }
             int available = balance == null ? 0 : balance.path("onHand").asInt() - balance.path("reserved").asInt();
             if (balance == null || available < quantity) {
                 shortages.add(new Shortage(

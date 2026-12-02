@@ -34,7 +34,7 @@ class FulfillmentSqlTest {
     }
 
     @Test
-    void productionInsertLeavesSalesOrderEmptyAndBalanceLookupIsNotSoftDeleted() throws Exception {
+    void productionInsertAndTenantScopedBalanceLookupPreserveExistingShape() throws Exception {
         String insert = sql(FulfillmentMapper.class.getDeclaredMethod(
                 "insertProduction", String.class, java.time.LocalDateTime.class, String.class,
                 java.math.BigDecimal.class, String.class, java.time.LocalDateTime.class));
@@ -44,11 +44,18 @@ class FulfillmentSqlTest {
         assertThat(insert).contains("\"WorkCenter\"");
         assertThat(insert).contains("\"Remark\"");
         assertThat(insert).doesNotContain("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-        String balance = sql(FulfillmentMapper.class.getDeclaredMethod("findBalance", String.class)).toLowerCase();
-        assertThat(balance).doesNotContain("isdeleted");
-        String order = sql(FulfillmentMapper.class.getDeclaredMethod("findOrder", String.class)).toLowerCase();
-        assertThat(order).contains("isdeleted");
-        assertThat(order).doesNotContain("tenantid");
+        String balance = sql(FulfillmentMapper.class.getDeclaredMethod("findBalance", String.class, String.class))
+                .toLowerCase().replaceAll("\\s+", " ");
+        assertThat(balance).contains("where \"productid\" = cast(#{productid} as uuid)",
+                "and \"isdeleted\" = false",
+                "and (\"tenantid\" = cast(#{tenantid} as uuid) "
+                        + "or \"tenantid\" = cast('00000000-0000-0000-0000-000000000000' as uuid))",
+                "order by \"id\"", "limit 1");
+        String order = sql(FulfillmentMapper.class.getDeclaredMethod("findOrder", String.class, String.class)).toLowerCase();
+        assertThat(order).contains("isdeleted", "\"tenantid\" = cast(#{tenantid} as uuid)");
+        String approve = sql(FulfillmentMapper.class.getDeclaredMethod(
+                "approveOrder", String.class, String.class, java.time.LocalDateTime.class)).toLowerCase();
+        assertThat(approve).contains("\"tenantid\" = cast(#{tenantid} as uuid)");
         for (Method method : FulfillmentMapper.class.getDeclaredMethods()) {
             String sql = sql(method).toLowerCase();
             assertThat(sql).doesNotContain("public.");

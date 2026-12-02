@@ -115,9 +115,10 @@ public class FinanceService {
         if (finance.invoiceStatus(invoiceId) == null) {
             throw new FinanceFailures.NotFound("发票不存在：" + invoiceId);
         }
+        BigDecimal amount = positiveAmount(money(body, "amount"));
         LocalDateTime now = utcNow();
         String id = UUID.randomUUID().toString();
-        BigDecimal amount = money(body, "amount");
+        changed(finance.applyInvoicePayment(invoiceId, amount, now), "发票已作废、已结清或付款金额超过未结余额");
         finance.insertPayment(
                 id,
                 amount,
@@ -129,9 +130,6 @@ public class FinanceService {
                 text(body, "referenceNo"),
                 text(body, "remark"),
                 enumValue(body, "type"));
-        if (finance.applyInvoicePayment(invoiceId, amount, now) != 1) {
-            throw new FinanceFailures.NotFound("发票不存在：" + invoiceId);
-        }
         return MasterDataResponse.ok(readObject(finance.findPayment(id), id), "付款创建成功");
     }
 
@@ -204,6 +202,7 @@ public class FinanceService {
     @Transactional
     public MasterDataResponse<JsonNode> receive(String username, String tenantId, String id, BigDecimal amount) {
         authorize(username, tenantId);
+        BigDecimal payment = positiveAmount(amount);
         String receivableId = pathUuid(id);
         Integer status = finance.receivableStatus(receivableId);
         if (status == null) {
@@ -213,8 +212,8 @@ public class FinanceService {
             throw new FinanceFailures.Conflict("已全额收款的应收账款不能再次收款");
         }
         changed(
-                finance.applyReceivablePayment(receivableId, scale(amount), utcNow()),
-                "已全额收款的应收账款不能再次收款");
+                finance.applyReceivablePayment(receivableId, payment, utcNow()),
+                "应收账款已结清或收款金额超过未结余额");
         return MasterDataResponse.ok(readObject(finance.findReceivable(receivableId), receivableId), "收款记录成功");
     }
 
@@ -267,6 +266,7 @@ public class FinanceService {
     @Transactional
     public MasterDataResponse<JsonNode> pay(String username, String tenantId, String id, BigDecimal amount) {
         authorize(username, tenantId);
+        BigDecimal payment = positiveAmount(amount);
         String payableId = pathUuid(id);
         Integer status = finance.payableStatus(payableId);
         if (status == null) {
@@ -276,8 +276,8 @@ public class FinanceService {
             throw new FinanceFailures.Conflict("已全额付款的应付账款不能再次付款");
         }
         changed(
-                finance.applyPayablePayment(payableId, scale(amount), utcNow()),
-                "已全额付款的应付账款不能再次付款");
+                finance.applyPayablePayment(payableId, payment, utcNow()),
+                "应付账款已结清或付款金额超过未结余额");
         return MasterDataResponse.ok(readObject(finance.findPayable(payableId), payableId), "付款记录成功");
     }
 
@@ -315,6 +315,14 @@ public class FinanceService {
             throw new FinanceFailures.BadRequest("amount 不能为空");
         }
         return amount.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal positiveAmount(BigDecimal amount) {
+        BigDecimal scaled = scale(amount);
+        if (scaled.signum() <= 0) {
+            throw new FinanceFailures.BadRequest("amount 必须大于 0");
+        }
+        return scaled;
     }
 
     private MasterDataResponse<JsonNode> moveExpense(

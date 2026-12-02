@@ -31,7 +31,9 @@ public class ProductionSecurityConfiguration {
 
     @Bean
     @Order(0)
-    SecurityFilterChain productionFilterChain(HttpSecurity http, JwtDecoder salesPilotJwtDecoder) throws Exception {
+    SecurityFilterChain productionFilterChain(
+            HttpSecurity http, JwtDecoder salesPilotJwtDecoder, PilotWriteAuthorizationManager writeAuthorization)
+            throws Exception {
         http
                 .securityMatcher(ProductionSecurityConfiguration::isProductionCommand)
                 .csrf(AbstractHttpConfigurer::disable)
@@ -41,7 +43,7 @@ public class ProductionSecurityConfiguration {
                 .logout(AbstractHttpConfigurer::disable)
                 .anonymous(AbstractHttpConfigurer::disable)
                 .exceptionHandling(handler -> handler.authenticationEntryPoint(UNAUTHENTICATED))
-                .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+                .authorizeHttpRequests(authorize -> authorize.anyRequest().access(writeAuthorization))
                 .oauth2ResourceServer(oauth -> oauth
                         .authenticationEntryPoint(UNAUTHENTICATED)
                         .jwt(jwt -> jwt.decoder(salesPilotJwtDecoder)));

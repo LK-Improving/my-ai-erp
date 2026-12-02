@@ -31,7 +31,9 @@ public class HrSecurityConfiguration {
 
     @Bean
     @Order(0)
-    SecurityFilterChain hrFilterChain(HttpSecurity http, JwtDecoder salesPilotJwtDecoder) throws Exception {
+    SecurityFilterChain hrFilterChain(
+            HttpSecurity http, JwtDecoder salesPilotJwtDecoder, PilotWriteAuthorizationManager writeAuthorization)
+            throws Exception {
         http
                 .securityMatcher(HrSecurityConfiguration::isHrCommand)
                 .csrf(AbstractHttpConfigurer::disable)
@@ -41,7 +43,7 @@ public class HrSecurityConfiguration {
                 .logout(AbstractHttpConfigurer::disable)
                 .anonymous(AbstractHttpConfigurer::disable)
                 .exceptionHandling(handler -> handler.authenticationEntryPoint(UNAUTHENTICATED))
-                .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+                .authorizeHttpRequests(authorize -> authorize.anyRequest().access(writeAuthorization))
                 .oauth2ResourceServer(oauth -> oauth
                         .authenticationEntryPoint(UNAUTHENTICATED)
                         .jwt(jwt -> jwt.decoder(salesPilotJwtDecoder)));

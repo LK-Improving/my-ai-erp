@@ -148,9 +148,9 @@ public class DashboardService {
         } else {
             DashboardFacts.ProductFallback products = boards.productFallback();
             totalProducts = products == null ? 0 : products.getTotalProducts();
-            totalQuantity = BigDecimal.valueOf(totalProducts);
-            totalValue = products == null ? BigDecimal.ZERO : zero(products.getTotalValue());
-            lowStock = products == null ? 0 : products.getLowStockProducts();
+            totalQuantity = BigDecimal.ZERO;
+            totalValue = BigDecimal.ZERO;
+            lowStock = 0;
             outOfStock = 0;
         }
         BigDecimal outbound = zero(boards.outboundQuantity(start, end));

@@ -136,9 +136,10 @@ public class PurchaseService {
         List<OrderItemDraft> items = orderItems(body, true);
         LocalDateTime createdAt = utcNow();
         String id = UUID.randomUUID().toString();
-        BigDecimal total = money(body, "totalAmount");
-        BigDecimal tax = money(body, "taxAmount");
-        BigDecimal discount = money(body, "discountAmount");
+        OrderAmounts amounts = calculateOrderAmounts(body, items);
+        BigDecimal total = amounts.total;
+        BigDecimal tax = amounts.tax;
+        BigDecimal discount = amounts.discount;
         purchase.insertPurchaseOrder(
                 id,
                 createdAt,
@@ -388,12 +389,78 @@ public class PurchaseService {
             }
             drafts.add(new OrderItemDraft(
                     requiredUuid(item, "productId", "productId 不能为空"),
-                    money(item, "quantity"),
-                    money(item, "unitPrice"),
-                    money(item, "taxRate"),
+                    required ? nonNegative(item, "quantity", true) : money(item, "quantity"),
+                    required ? nonNegative(item, "unitPrice", true) : money(item, "unitPrice"),
+                    required ? nonNegative(item, "taxRate", false) : money(item, "taxRate"),
                     text(item, "remark")));
         }
         return drafts;
+    }
+
+    private OrderAmounts calculateOrderAmounts(JsonNode body, List<OrderItemDraft> items) {
+        List<BigDecimal> lineAmounts = items.stream()
+                .map(item -> item.quantity.multiply(item.unitPrice).setScale(2, RoundingMode.HALF_UP))
+                .toList();
+        BigDecimal lineTotal = lineAmounts.stream().reduce(new BigDecimal("0.00"), BigDecimal::add);
+        BigDecimal discount = nonNegative(body, "discountAmount", true);
+        BigDecimal total = hasValue(body, "totalAmount") ? nonNegative(body, "totalAmount", true) : lineTotal;
+        if (discount.compareTo(lineTotal) > 0 || discount.compareTo(total) > 0) {
+            throw new PurchaseFailures.BadRequest("折扣金额不能超过订单金额或明细金额");
+        }
+
+        BigDecimal calculatedTax = new BigDecimal("0.00");
+        if (lineTotal.signum() > 0) {
+            // Largest remainder allocation in cents; ties go to the earlier item.
+            BigDecimal totalCents = lineTotal.movePointRight(2);
+            BigDecimal discountCents = discount.movePointRight(2);
+            List<BigDecimal> shares = new ArrayList<>();
+            List<BigDecimal> remainders = new ArrayList<>();
+            BigDecimal allocated = BigDecimal.ZERO;
+            for (BigDecimal lineAmount : lineAmounts) {
+                BigDecimal[] division = discountCents.multiply(lineAmount.movePointRight(2))
+                        .divideAndRemainder(totalCents);
+                shares.add(division[0]);
+                remainders.add(division[1]);
+                allocated = allocated.add(division[0]);
+            }
+            List<Integer> order = new ArrayList<>();
+            for (int i = 0; i < items.size(); i++) {
+                order.add(i);
+            }
+            order.sort((a, b) -> remainders.get(b).compareTo(remainders.get(a)));
+            int remaining = discountCents.subtract(allocated).intValueExact();
+            for (int i = 0; i < remaining; i++) {
+                int index = order.get(i);
+                shares.set(index, shares.get(index).add(BigDecimal.ONE));
+            }
+            for (int i = 0; i < items.size(); i++) {
+                BigDecimal taxable = lineAmounts.get(i).subtract(shares.get(i).movePointLeft(2));
+                calculatedTax = calculatedTax.add(taxable.multiply(items.get(i).taxRate)
+                        .setScale(2, RoundingMode.HALF_UP));
+            }
+        }
+        BigDecimal tax = hasValue(body, "taxAmount") ? nonNegative(body, "taxAmount", true) : calculatedTax;
+        return new OrderAmounts(total, tax, discount);
+    }
+
+    private static boolean hasValue(JsonNode body, String field) {
+        return body != null && body.hasNonNull(field);
+    }
+
+    private static BigDecimal nonNegative(JsonNode body, String field, boolean roundToCents) {
+        JsonNode node = body == null ? null : body.get(field);
+        if (node == null || node.isNull()) {
+            return new BigDecimal("0.00");
+        }
+        try {
+            BigDecimal value = new BigDecimal(node.asText());
+            if (value.signum() < 0) {
+                throw new PurchaseFailures.BadRequest(field + " 不能为负数");
+            }
+            return roundToCents ? value.setScale(2, RoundingMode.HALF_UP) : value;
+        } catch (NumberFormatException ex) {
+            throw new PurchaseFailures.BadRequest(field + " 不是有效金额");
+        }
     }
 
     private List<ReceiptItemDraft> receiptItems(JsonNode body) {
@@ -585,6 +652,9 @@ public class PurchaseService {
         } catch (NumberFormatException ex) {
             throw new PurchaseFailures.BadRequest(name + " 不是有效数字");
         }
+    }
+
+    private record OrderAmounts(BigDecimal total, BigDecimal tax, BigDecimal discount) {
     }
 
     private record OrderItemDraft(

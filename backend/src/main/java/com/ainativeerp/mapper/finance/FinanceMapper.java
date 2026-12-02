@@ -113,7 +113,9 @@ public interface FinanceMapper {
                     ELSE "Status"
                 END,
                 "UpdatedAt" = #{updatedAt,jdbcType=TIMESTAMP}
-            WHERE "Id" = CAST(#{id} AS uuid) AND "IsDeleted" = FALSE
+            WHERE "Id" = CAST(#{id} AS uuid) AND "IsDeleted" = FALSE AND "Status" <> 3 AND "Status" <> 5
+              AND #{amount,jdbcType=NUMERIC} > 0
+              AND "PaidAmount" + #{amount,jdbcType=NUMERIC} <= "TotalAmount" + "TaxAmount"
             """)
     int applyInvoicePayment(
             @Param("id") String id, @Param("amount") BigDecimal amount, @Param("updatedAt") LocalDateTime updatedAt);
@@ -239,6 +241,8 @@ public interface FinanceMapper {
                 END,
                 "UpdatedAt" = #{updatedAt,jdbcType=TIMESTAMP}
             WHERE "Id" = CAST(#{id} AS uuid) AND "IsDeleted" = FALSE AND "Status" <> 2
+              AND #{amount,jdbcType=NUMERIC} > 0
+              AND "ReceivedAmount" + #{amount,jdbcType=NUMERIC} <= "ReceivableAmount"
             """)
     int applyReceivablePayment(
             @Param("id") String id, @Param("amount") BigDecimal amount, @Param("updatedAt") LocalDateTime updatedAt);
@@ -337,6 +341,8 @@ public interface FinanceMapper {
                 END,
                 "UpdatedAt" = #{updatedAt,jdbcType=TIMESTAMP}
             WHERE "Id" = CAST(#{id} AS uuid) AND "IsDeleted" = FALSE AND "Status" <> 2
+              AND #{amount,jdbcType=NUMERIC} > 0
+              AND "PaidAmount" + #{amount,jdbcType=NUMERIC} <= "PayableAmount"
             """)
     int applyPayablePayment(
             @Param("id") String id, @Param("amount") BigDecimal amount, @Param("updatedAt") LocalDateTime updatedAt);

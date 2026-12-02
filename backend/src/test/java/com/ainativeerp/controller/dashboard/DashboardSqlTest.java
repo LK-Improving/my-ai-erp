@@ -47,7 +47,9 @@ class DashboardSqlTest {
         assertThat(sql("salesRevenue")).contains("\"Status\" <> 7");
         assertThat(sql("expenseTotal")).contains("\"Status\" <> 3");
         assertThat(sql("expenseCategories").toLowerCase()).doesNotContain("status");
-        assertThat(sql("productFallback")).contains("\"SafetyStockLevel\" > 50");
+        assertThat(sql("productFallback"))
+                .contains("COUNT(*)::int AS totalProducts", "FROM \"Products\"", "\"IsDeleted\" = FALSE")
+                .doesNotContain("StandardPrice", "SafetyStockLevel", "totalValue", "lowStockProducts");
         assertThat(sql("insertSalesBoard")).contains("INSERT INTO \"SalesDashboards\"");
         assertThat(sql("updateSalesBoard")).doesNotContain("\"SalesTrend\"");
     }

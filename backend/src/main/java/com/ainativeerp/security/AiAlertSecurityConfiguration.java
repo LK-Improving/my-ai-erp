@@ -31,7 +31,9 @@ public class AiAlertSecurityConfiguration {
 
     @Bean
     @Order(0)
-    SecurityFilterChain aiAlertFilterChain(HttpSecurity http, JwtDecoder salesPilotJwtDecoder) throws Exception {
+    SecurityFilterChain aiAlertFilterChain(
+            HttpSecurity http, JwtDecoder salesPilotJwtDecoder, PilotWriteAuthorizationManager writeAuthorization)
+            throws Exception {
         http
                 .securityMatcher(AiAlertSecurityConfiguration::isAiAlert)
                 .csrf(AbstractHttpConfigurer::disable)
@@ -41,7 +43,7 @@ public class AiAlertSecurityConfiguration {
                 .logout(AbstractHttpConfigurer::disable)
                 .anonymous(AbstractHttpConfigurer::disable)
                 .exceptionHandling(handler -> handler.authenticationEntryPoint(UNAUTHENTICATED))
-                .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+                .authorizeHttpRequests(authorize -> authorize.anyRequest().access(writeAuthorization))
                 .oauth2ResourceServer(oauth -> oauth
                         .authenticationEntryPoint(UNAUTHENTICATED)
                         .jwt(jwt -> jwt.decoder(salesPilotJwtDecoder)));

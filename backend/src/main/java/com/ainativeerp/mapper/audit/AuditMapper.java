@@ -23,9 +23,7 @@ public interface AuditMapper {
             """;
 
     String FILTERS = """
-            <if test="tenantId != null">
-                AND "TenantId" = CAST(#{tenantId} AS uuid)
-            </if>
+            AND "TenantId" = CAST(#{tenantId} AS uuid)
             <if test="userId != null">
                 AND "UserId" = #{userId}
             </if>
@@ -66,6 +64,7 @@ public interface AuditMapper {
             @Param("limit") int limit);
 
     @Select("SELECT (to_jsonb(row_data) - 'sortAt')::text FROM (\nSELECT " + COLUMNS
-            + "\nFROM \"AuditLogs\" WHERE \"Id\" = CAST(#{id} AS uuid)\n) row_data")
-    String findById(@Param("id") String id);
+            + "\nFROM \"AuditLogs\" WHERE \"Id\" = CAST(#{id} AS uuid)"
+            + " AND \"TenantId\" = CAST(#{tenantId} AS uuid)\n) row_data")
+    String findById(@Param("id") String id, @Param("tenantId") String tenantId);
 }

@@ -158,7 +158,7 @@ describe('库存管理页面', () => {
     expect(cells.map((row) => row[4])).toEqual(['3', '5']);
   });
 
-  it('出入库记录按旧字典翻译类型并展示往返数量', async () => {
+  it('出入库记录按交易枚举翻译类型并展示往返数量', async () => {
     installFetch();
     render(<InventoryPage />);
     await waitFor(() => expect(screen.getByText('合成螺丝')).toBeInTheDocument());
@@ -167,7 +167,7 @@ describe('库存管理页面', () => {
     const panel = await screen.findByRole('tabpanel');
     await waitFor(() => expect(within(panel).getByText('入库')).toBeInTheDocument());
     expect(within(panel).getByText('出库')).toBeInTheDocument();
-    expect(within(panel).getByText('调拨')).toBeInTheDocument();
+    expect(within(panel).getByText('调整')).toBeInTheDocument();
     // 出库 -8 按绝对值 8 展示
     expect(within(panel).getByText('8')).toBeInTheDocument();
     expect(within(panel).getByText('合成主仓')).toBeInTheDocument();

@@ -198,6 +198,12 @@ public class InventoryService {
         if (items.isEmpty()) {
             throw new InventoryFailures.Conflict("调拨单没有明细，无法完成");
         }
+        // 已有调拨明细允许小数，完成前必须先检查所有出入库变动。
+        for (JsonNode item : items) {
+            BigDecimal quantity = new BigDecimal(item.get("quantity").asText());
+            stockDelta(quantity);
+            stockDelta(quantity.negate());
+        }
         LocalDateTime now = utcNow();
         String fromId = header.get("fromWarehouseId").asText();
         String toId = header.get("toWarehouseId").asText();
@@ -304,11 +310,16 @@ public class InventoryService {
         if (warehouse == null || warehouse.isNull() || warehouse.asText().isBlank()) {
             throw new InventoryFailures.Conflict("盘点单未指定仓库，无法调整库存");
         }
+        ArrayNode items = readArray(inventory.findCountItems(countId));
+        // 盘点单保留小数，只校验实际用于更新整数余额的差异。
+        for (JsonNode item : items) {
+            stockDelta(new BigDecimal(item.get("difference").asText()));
+        }
         LocalDateTime now = utcNow();
         String warehouseId = warehouse.asText();
         String operator = text(header, "operator");
         String countNo = text(header, "countNo");
-        for (JsonNode item : readArray(inventory.findCountItems(countId))) {
+        for (JsonNode item : items) {
             BigDecimal difference = new BigDecimal(item.get("difference").asText());
             if (difference.compareTo(BigDecimal.ZERO) == 0) {
                 continue;
@@ -355,18 +366,22 @@ public class InventoryService {
         if (quantityDelta.compareTo(BigDecimal.ZERO) == 0) {
             return;
         }
-        int delta = quantityDelta.setScale(0, RoundingMode.HALF_UP).intValue();
+        int delta = stockDelta(quantityDelta);
         String balanceJson = inventory.findBalance(productId, warehouseId);
         if (balanceJson == null || balanceJson.isBlank()) {
             if (delta < 0) {
                 throw new InventoryFailures.Conflict(
-                        "仓库 " + warehouseId + " 产品 " + productId + " 无库存余额，无法出库 " + Math.abs(delta));
+                        "仓库 " + warehouseId + " 产品 " + productId + " 无库存余额，无法出库 " + Math.abs((long) delta));
             }
             inventory.insertBalance(UUID.randomUUID().toString(), when, when, productId, delta, warehouseId);
         } else {
             ObjectNode balance = object(balanceJson, warehouseId);
             int onHand = balance.get("quantityOnHand").asInt();
-            if (onHand + delta < 0) {
+            long updated = (long) onHand + delta;
+            if (updated > Integer.MAX_VALUE) {
+                throw new InventoryFailures.Conflict("库存余额超出整数范围：当前 " + onHand + "，变动 " + delta);
+            }
+            if (updated < 0) {
                 throw new InventoryFailures.Conflict(
                         "仓库 " + warehouseId + " 产品 " + productId + " 库存不足：当前 " + onHand + "，变动 " + delta);
             }
@@ -390,6 +405,14 @@ public class InventoryService {
                 type,
                 new BigDecimal("0.00"),
                 warehouseId);
+    }
+
+    private static int stockDelta(BigDecimal quantity) {
+        try {
+            return quantity.intValueExact();
+        } catch (ArithmeticException ex) {
+            throw new InventoryFailures.Conflict("库存变动数量必须是整数且在整数范围内：" + quantity.toPlainString());
+        }
     }
 
     private MasterDataResponse<JsonNode> moveMovement(

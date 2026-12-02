@@ -50,7 +50,7 @@ class ApprovalServiceTest {
 
     @Test
     void deniedCallerTouchesNothing() {
-        assertThatThrownBy(() -> service.pending("other", TENANT, null))
+        assertThatThrownBy(() -> service.pending("other", TENANT, null, false))
                 .isInstanceOf(ApprovalFailures.AccessDenied.class);
         assertThat(mapper.expiredOverdueAt).isNull();
     }
@@ -58,7 +58,7 @@ class ApprovalServiceTest {
     @Test
     void pendingExpiresOverdueThenLists() {
         mapper.pending = List.of(row(0, null));
-        ApprovalService.PendingApprovals pending = service.pending(USER, TENANT, " ");
+        ApprovalService.PendingApprovals pending = service.pending(USER, TENANT, " ", true);
         assertThat(pending.count()).isEqualTo(1);
         assertThat(pending.items()).hasSize(1);
         assertThat(pending.items().get(0).tenantId()).isEqualTo(TENANT);
@@ -71,13 +71,36 @@ class ApprovalServiceTest {
         ApprovalRow other = row(0, null);
         other.setTenantKey("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         mapper.pending = List.of(other);
-        assertThat(service.pending(USER, TENANT, null).items()).isEmpty();
+        assertThat(service.pending(USER, TENANT, null, true).items()).isEmpty();
         mapper.byId.addAll(List.of(other, other, other));
-        assertThatThrownBy(() -> service.get(USER, TENANT, ID)).isInstanceOf(ApprovalFailures.NotFound.class);
+        assertThatThrownBy(() -> service.get(USER, TENANT, ID, true)).isInstanceOf(ApprovalFailures.NotFound.class);
         assertThatThrownBy(() -> service.approve(USER, TENANT, ID, "批准")).isInstanceOf(ApprovalFailures.NotFound.class);
         assertThatThrownBy(() -> service.reject(USER, TENANT, ID, "拒绝")).isInstanceOf(ApprovalFailures.NotFound.class);
         assertThat(mapper.approved).isEmpty();
         assertThat(mapper.rejected).isEmpty();
+    }
+
+    @Test
+    void ordinaryReaderSeesOnlyOwnRequestsRegardlessOfFilter() {
+        ApprovalRow own = row(0, null);
+        ApprovalRow other = row(0, null);
+        other.setRequestedBy("other");
+        ApprovalRow foreign = row(0, null);
+        foreign.setTenantKey("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        mapper.pending = List.of(own, other, foreign);
+        for (String filter : new String[]{null, "", USER, "other"}) {
+            assertThat(service.pending(USER, TENANT, filter, false).items()).hasSize(1);
+            assertThat(mapper.pendingUserId).isEqualTo(USER);
+        }
+        assertThat(service.pending(USER, TENANT, null, true).items()).hasSize(2);
+        assertThat(service.pending(USER, TENANT, "other", true).items()).hasSize(1);
+        mapper.byId.addAll(List.of(own, other, other, foreign));
+        assertThat(service.get(USER, TENANT, ID, false).requestedBy()).isEqualTo(USER);
+        assertThatThrownBy(() -> service.get(USER, TENANT, ID, false))
+                .isInstanceOf(ApprovalFailures.NotFound.class);
+        assertThat(service.get(USER, TENANT, ID, true).requestedBy()).isEqualTo("other");
+        assertThatThrownBy(() -> service.get(USER, TENANT, ID, true))
+                .isInstanceOf(ApprovalFailures.NotFound.class);
     }
 
     @Test
@@ -153,7 +176,8 @@ class ApprovalServiceTest {
         @Override
         public List<ApprovalRow> selectPending(String tenantId, String userId) {
             this.pendingUserId = userId;
-            return pending.stream().filter(row -> tenantId.equals(row.getTenantKey())).toList();
+            return pending.stream().filter(row -> tenantId.equals(row.getTenantKey()))
+                    .filter(row -> userId == null || userId.equals(row.getRequestedBy())).toList();
         }
 
         @Override

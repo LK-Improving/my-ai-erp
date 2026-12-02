@@ -83,6 +83,110 @@ class PurchaseServiceTest {
     }
 
     @Test
+    void createCalculatesMultipleLinesAndRoundsTaxPerLine() {
+        ObjectNode body = order();
+        item(body, "2", "10.00", "0.13");
+        item(body, "1", "5.00", "0.06");
+        item(body, "1", "0.05", "0.10");
+        createAndVerify(body, "25.05", "2.91", "0.00", "27.96");
+    }
+
+    @Test
+    void discountUsesProportionalSharesAndDeterministicRemainderForMixedRates() {
+        ObjectNode body = order().put("discountAmount", "0.01");
+        item(body, "1", "0.01", "1");
+        item(body, "1", "0.01", "0");
+        item(body, "1", "0.01", "0");
+        createAndVerify(body, "0.03", "0.00", "0.01", "0.02");
+    }
+
+    @Test
+    void discountIsAllocatedByAmountBeforeCalculatingTax() {
+        ObjectNode body = order().put("discountAmount", "30.00");
+        item(body, "1", "100", "0.13");
+        item(body, "1", "200", "0.06");
+        createAndVerify(body, "300.00", "22.50", "30.00", "292.50");
+    }
+
+    @Test
+    void noTaxAndZeroValueLinesAreSupported() {
+        ObjectNode body = order().put("discountAmount", "1");
+        item(body, "1", "10", "0");
+        item(body, "0", "100", "0.13");
+        createAndVerify(body, "10.00", "0.00", "1.00", "9.00");
+    }
+
+    @Test
+    void explicitZeroTotalAndTaxOverrideComputedValues() {
+        ObjectNode body = order().put("totalAmount", 0).put("taxAmount", 0);
+        item(body, "1", "100", "0.13");
+        createAndVerify(body, "0.00", "0.00", "0.00", "0.00");
+    }
+
+    @Test
+    void explicitTotalAndTaxAreIndependentlyPreserved() {
+        ObjectNode body = order().put("totalAmount", "120");
+        item(body, "1", "100", "0.13");
+        createAndVerify(body, "120.00", "13.00", "0.00", "133.00");
+    }
+
+    @Test
+    void explicitTaxWithoutTotalIsPreserved() {
+        ObjectNode body = order().put("taxAmount", "0");
+        item(body, "1", "100", "0.13");
+        createAndVerify(body, "100.00", "0.00", "0.00", "100.00");
+    }
+
+    @Test
+    void invalidAmountsAreRejectedBeforeAnyInsert() {
+        for (String field : new String[] {"quantity", "unitPrice", "taxRate"}) {
+            ObjectNode body = order();
+            ObjectNode line = item(body, "1", "10", "0.13");
+            line.put(field, "-0.001");
+            assertThatThrownBy(() -> service.createPurchaseOrder(USER, TENANT, body))
+                    .isInstanceOf(PurchaseFailures.BadRequest.class);
+            line.put(field, "invalid");
+            assertThatThrownBy(() -> service.createPurchaseOrder(USER, TENANT, body))
+                    .isInstanceOf(PurchaseFailures.BadRequest.class);
+        }
+        for (String field : new String[] {"totalAmount", "taxAmount", "discountAmount"}) {
+            ObjectNode body = order().put(field, "-0.001");
+            item(body, "1", "10", "0.13");
+            assertThatThrownBy(() -> service.createPurchaseOrder(USER, TENANT, body))
+                    .isInstanceOf(PurchaseFailures.BadRequest.class);
+            body.put(field, "invalid");
+            assertThatThrownBy(() -> service.createPurchaseOrder(USER, TENANT, body))
+                    .isInstanceOf(PurchaseFailures.BadRequest.class);
+        }
+        ObjectNode excessive = order().put("discountAmount", "10.01");
+        item(excessive, "1", "10", "0.13");
+        assertThatThrownBy(() -> service.createPurchaseOrder(USER, TENANT, excessive))
+                .isInstanceOf(PurchaseFailures.BadRequest.class);
+        excessive.put("discountAmount", "2").put("totalAmount", "1");
+        assertThatThrownBy(() -> service.createPurchaseOrder(USER, TENANT, excessive))
+                .isInstanceOf(PurchaseFailures.BadRequest.class);
+        verify(mapper, never()).insertPurchaseOrder(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    private ObjectNode order() {
+        return json.createObjectNode().put("supplierId", ID);
+    }
+
+    private ObjectNode item(ObjectNode body, String quantity, String price, String rate) {
+        return body.withArray("items").addObject().put("productId", ID)
+                .put("quantity", quantity).put("unitPrice", price).put("taxRate", rate);
+    }
+
+    private void createAndVerify(ObjectNode body, String total, String tax, String discount, String finalAmount) {
+        when(mapper.findPurchaseOrder(any())).thenReturn("{\"id\":\"" + ID + "\"}");
+        service.createPurchaseOrder(USER, TENANT, body);
+        verify(mapper).insertPurchaseOrder(
+                any(), any(), eq("CNY"), eq(new BigDecimal(discount)), isNull(), eq(new BigDecimal(finalAmount)),
+                any(), any(), isNull(), eq(""), eq(ID), eq(new BigDecimal(tax)), eq(new BigDecimal(total)));
+    }
+
+    @Test
     void receiptRequiresAnApprovedOrderAndPendingReceipt() {
         ObjectNode receipt = json.createObjectNode().put("purchaseOrderId", ID);
         receipt.putArray("items").addObject().put("purchaseOrderItemId", ID).put("productId", ID);

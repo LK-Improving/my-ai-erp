@@ -125,23 +125,52 @@ class DashboardServiceTest {
         products.setTotalValue(new BigDecimal("10.00"));
         products.setLowStockProducts(1);
         when(boards.productFallback()).thenReturn(products);
-        when(boards.outboundQuantity(any(), any())).thenReturn(BigDecimal.ZERO);
+        when(boards.outboundQuantity(any(), any())).thenReturn(BigDecimal.TEN);
         when(boards.countSlowProducts(any())).thenReturn(2);
         when(boards.selectInventoryOn(DAY)).thenReturn(null);
 
-        service.refreshInventory("ann", "tenant", DAY);
+        var body = service.refreshInventory("ann", "tenant", DAY);
 
         ArgumentCaptor<BoardRow> saved = ArgumentCaptor.forClass(BoardRow.class);
         verify(boards).insertInventoryBoard(saved.capture());
         BoardRow row = saved.getValue();
         assertThat(row.getTotalProducts()).isEqualTo(4);
-        assertThat(row.getTotalQuantity()).isEqualByComparingTo("4.00");
-        assertThat(row.getTotalValue()).isEqualByComparingTo("10.00");
-        assertThat(row.getLowStockProducts()).isEqualTo(1);
+        assertThat(row.getTotalQuantity()).isEqualByComparingTo("0.00");
+        assertThat(row.getTotalValue()).isEqualByComparingTo("0.00");
+        assertThat(row.getLowStockProducts()).isEqualTo(0);
         assertThat(row.getOutOfStockProducts()).isEqualTo(0);
         assertThat(row.getTurnoverRate()).isEqualByComparingTo("0.00");
         assertThat(row.getSlowMovingProducts()).isEqualTo(2);
         assertThat(row.getStockDistribution()).isEqualTo("[]");
+        assertThat(row.getStockAlerts()).isEqualTo("[]");
+        assertThat(body.get("totalProducts")).isEqualTo(4);
+        assertThat(body.get("totalQuantity")).isEqualTo(new BigDecimal("0.00"));
+        assertThat(body.get("totalValue")).isEqualTo(new BigDecimal("0.00"));
+        assertThat(body.get("lowStockProducts")).isEqualTo(0);
+        assertThat(body.get("outOfStockProducts")).isEqualTo(0);
+    }
+
+    @Test
+    void inventoryWithoutBalanceOrProductsUpdatesExistingBoardWithZeros() {
+        when(allowList.permits("ann", "tenant")).thenReturn(true);
+        BoardRow existing = new BoardRow();
+        existing.setTotalProducts(5);
+        existing.setTotalQuantity(new BigDecimal("50"));
+        existing.setTotalValue(new BigDecimal("100"));
+        existing.setLowStockProducts(2);
+        existing.setOutOfStockProducts(1);
+        when(boards.selectInventoryOn(DAY)).thenReturn(existing);
+
+        var body = service.refreshInventory("ann", "tenant", DAY);
+
+        verify(boards).updateInventoryBoard(existing);
+        verify(boards, never()).insertInventoryBoard(any());
+        assertThat(existing.getTotalProducts()).isZero();
+        assertThat(existing.getTotalQuantity()).isEqualByComparingTo("0.00");
+        assertThat(existing.getTotalValue()).isEqualByComparingTo("0.00");
+        assertThat(existing.getLowStockProducts()).isZero();
+        assertThat(existing.getOutOfStockProducts()).isZero();
+        assertThat(body.get("stockAlerts")).isEqualTo("[]");
     }
 
     @Test
@@ -163,7 +192,14 @@ class DashboardServiceTest {
 
         ArgumentCaptor<BoardRow> saved = ArgumentCaptor.forClass(BoardRow.class);
         verify(boards).insertInventoryBoard(saved.capture());
-        assertThat(saved.getValue().getTurnoverRate()).isEqualByComparingTo("12.50");
+        BoardRow row = saved.getValue();
+        assertThat(row.getTotalProducts()).isEqualTo(2);
+        assertThat(row.getTotalQuantity()).isEqualByComparingTo("8.00");
+        assertThat(row.getTotalValue()).isEqualByComparingTo("16.00");
+        assertThat(row.getLowStockProducts()).isEqualTo(1);
+        assertThat(row.getOutOfStockProducts()).isEqualTo(0);
+        assertThat(row.getTurnoverRate()).isEqualByComparingTo("12.50");
+        verify(boards, never()).productFallback();
     }
 
     @Test

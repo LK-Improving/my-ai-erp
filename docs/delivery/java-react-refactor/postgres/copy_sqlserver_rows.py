@@ -9,10 +9,14 @@ from decimal import Decimal
 import psycopg
 import pymssql
 
-SNAPSHOT_ONLY = {
-    ("SalesOrderItems", "ProductNameAtOrder"),
-    ("SalesOrderItems", "ProductCodeAtOrder"),
-    ("SalesOrderItems", "UnitAtOrder"),
+# V3, V4, V6 and V7 create these PostgreSQL-only tables. V2 tables
+# are shared with SQL Server; V5 only alters SalesDraftProposals.
+JAVA_ONLY_TABLES = {
+    "LoginAccounts",
+    "SalesDraftProposals",
+    "AgentEvents",
+    "AgentTraces",
+    "PurchaseDraftProposals",
 }
 
 
@@ -43,7 +47,7 @@ def main():
     try:
         copy(mssql, pg)
         pg.commit()
-    except Exception:
+    except BaseException:
         pg.rollback()
         raise
     finally:
@@ -76,10 +80,11 @@ def copy(mssql, pg):
         pg_tables = [row[0] for row in cur.fetchall()]
         columns = {}
         types = {}
+        required = {}
         for table in pg_tables:
             cur.execute(
                 """
-                SELECT column_name, udt_name, is_nullable
+                SELECT column_name, udt_name, is_nullable, column_default, is_identity, is_generated
                 FROM information_schema.columns
                 WHERE table_schema = 'erp' AND table_name = %s
                 ORDER BY ordinal_position
@@ -89,6 +94,11 @@ def copy(mssql, pg):
             rows = cur.fetchall()
             columns[table] = [row[0] for row in rows]
             types[table] = {row[0]: row[1] for row in rows}
+            required[table] = {
+                name for name, _, nullable, default, identity, generated in rows
+                if nullable == "NO" and default is None
+                and identity == "NO" and generated == "NEVER"
+            }
         cur.execute(
             """
             SELECT tc.table_name, ccu.table_name
@@ -106,28 +116,36 @@ def copy(mssql, pg):
             needs[dependent].add(principal)
 
     source_tables = sql_server_tables(mssql)
-    missing = sorted(set(source_tables) - set(pg_tables))
-    extra = sorted(set(pg_tables) - set(source_tables))
+    collisions = sorted(set(source_tables) & JAVA_ONLY_TABLES)
+    if collisions:
+        raise SystemExit(f"Java-only tables also exist on SQL Server: {collisions}; copy stopped")
+    copy_tables = [table for table in pg_tables if table not in JAVA_ONLY_TABLES]
+    missing = sorted(set(source_tables) - set(copy_tables))
+    extra = sorted(set(copy_tables) - set(source_tables))
     if missing or extra:
         raise SystemExit(f"table mismatch missing={missing} extra={extra}")
 
     with pg.cursor() as cur:
-        for table in pg_tables:
+        for table in copy_tables:
             cur.execute(f"SELECT COUNT(*) FROM erp.{quote(table)}")
             existing = cur.fetchone()[0]
             if existing:
                 raise SystemExit(f"{table} already has {existing} rows; copy stopped")
-    order = insert_order(pg_tables, needs)
+    order = insert_order(copy_tables, needs)
     copied = []
     with mssql.cursor() as source, pg.cursor() as target:
         for table in order:
-            source_columns = [
-                name for name in columns[table]
-                if (table, name) not in SNAPSHOT_ONLY
-            ]
-            unknown = [name for name in source_columns if name not in source_column_names(source, table)]
-            if unknown:
-                raise SystemExit(f"{table} columns missing on SQL Server: {unknown}")
+            source_names = source_column_names(source, table)
+            source_columns = [name for name in columns[table] if name in source_names]
+            missing_required = sorted(required[table] - source_names)
+            if missing_required or not source_columns:
+                raise SystemExit(f"{table} required columns missing on SQL Server: {missing_required}")
+            source_only = sorted(source_names - set(columns[table]))
+            target_only = sorted(set(columns[table]) - source_names)
+            if source_only:
+                raise SystemExit(f"{table} source columns absent from target: {source_only}; copy stopped")
+            if target_only:
+                print(f"{table} target-only columns use defaults or NULL: {target_only}")
             rows = fetch_rows(source, table, source_columns)
             if table == "Departments":
                 rows = parents_first(rows, source_columns)

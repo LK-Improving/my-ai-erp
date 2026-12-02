@@ -43,7 +43,7 @@ class FulfillmentServiceTest {
 
     @Test
     void aMissingOrBlockedOrderDoesNotWrite() {
-        when(mapper.findOrder(ID)).thenReturn(null);
+        when(mapper.findOrder(ID, TENANT)).thenReturn(null);
         FulfillmentService.Result missing = service.confirm(USER, TENANT, ID);
         assertThat(missing.success()).isFalse();
         assertThat(missing.errors()).containsExactly("订单不存在: " + ID);
@@ -51,22 +51,55 @@ class FulfillmentServiceTest {
         assertThat(service.salesResponse(missing).get("success").asBoolean()).isTrue();
         assertThat(service.salesResponse(missing).get("data").get("success").asBoolean()).isFalse();
 
-        when(mapper.findOrder(ID)).thenReturn("{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":3}");
+        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":3}");
         FulfillmentService.Result blocked = service.confirm(USER, TENANT, ID);
         assertThat(blocked.errors()).containsExactly("订单状态不允许履约: Processing");
-        verify(mapper, never()).approveOrder(eq(ID), any());
+        verify(mapper, never()).approveOrder(eq(ID), eq(TENANT), any());
         verify(mapper, never()).insertProduction(any(), any(), any(), any(), any(), any());
     }
 
     @Test
+    void otherTenantOrderCannotBeReadOrApproved() {
+        String otherTenant = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+        service = new FulfillmentService(mapper, SalesPilotAllowList.parse(USER + "@" + TENANT + "," + USER + "@" + otherTenant), new ObjectMapper());
+        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"id\":\"" + ID + "\",\"status\":0}");
+        when(mapper.findOrder(ID, otherTenant)).thenReturn(null);
+
+        assertThat(service.confirm(USER, otherTenant, ID).success()).isFalse();
+        assertThatThrownBy(() -> service.status(USER, otherTenant, ID))
+                .isInstanceOf(FulfillmentFailures.Missing.class);
+        verify(mapper, never()).approveOrder(eq(ID), any(), any());
+        verify(mapper, never()).findItems(any());
+    }
+
+    @Test
+    void balanceLookupUsesTheAuthorizedTenantAndMissingBalanceMeansShortage() {
+        String otherTenant = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+        service = new FulfillmentService(mapper,
+                SalesPilotAllowList.parse(USER + "@" + TENANT + "," + USER + "@" + otherTenant), new ObjectMapper());
+        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"id\":\"" + ID + "\",\"status\":0}");
+        when(mapper.findItems(ID)).thenReturn(
+                "[{\"productId\":\"" + PRODUCT + "\",\"productName\":\"螺栓\",\"quantity\":5}]");
+        when(mapper.findBalance(PRODUCT, otherTenant)).thenReturn("{\"onHand\":100,\"reserved\":0}");
+        when(mapper.approveOrder(eq(ID), eq(TENANT), any())).thenReturn(1);
+
+        FulfillmentService.Result result = service.confirm(USER, TENANT, ID);
+
+        assertThat(result.success()).isTrue();
+        verify(mapper).findBalance(PRODUCT, TENANT);
+        verify(mapper, never()).findBalance(PRODUCT, otherTenant);
+        verify(mapper).insertProduction(any(), any(), any(), eq(BigDecimal.valueOf(5)), eq(PRODUCT), any());
+    }
+
+    @Test
     void shortageCreatesADraftProductionOrderAndStillApproves() {
-        when(mapper.findOrder(ID)).thenReturn(
+        when(mapper.findOrder(ID, TENANT)).thenReturn(
                 "{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":0,\"createdAt\":\"2026-07-01T00:00:00\"}");
         when(mapper.findItems(ID)).thenReturn(
                 "[{\"productId\":\"" + PRODUCT + "\",\"productName\":\"螺栓\",\"quantity\":5}]");
-        when(mapper.findBalance(PRODUCT)).thenReturn("{\"onHand\":3,\"reserved\":1}");
+        when(mapper.findBalance(PRODUCT, TENANT)).thenReturn("{\"onHand\":3,\"reserved\":1}");
         when(mapper.findDraftProduction(PRODUCT)).thenReturn(null);
-        when(mapper.approveOrder(eq(ID), any())).thenReturn(1);
+        when(mapper.approveOrder(eq(ID), eq(TENANT), any())).thenReturn(1);
 
         FulfillmentService.Result result = service.confirm(USER, TENANT, ID);
 
@@ -79,17 +112,17 @@ class FulfillmentServiceTest {
 
     @Test
     void enoughStockOnlyApprovesAndAnExistingDraftIsNotDuplicated() {
-        when(mapper.findOrder(ID)).thenReturn("{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":2}");
+        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":2}");
         when(mapper.findItems(ID)).thenReturn(
                 "[{\"productId\":\"" + PRODUCT + "\",\"productName\":\"螺栓\",\"quantity\":2}]");
-        when(mapper.findBalance(PRODUCT)).thenReturn("{\"onHand\":2,\"reserved\":0}");
-        when(mapper.approveOrder(eq(ID), any())).thenReturn(1);
+        when(mapper.findBalance(PRODUCT, TENANT)).thenReturn("{\"onHand\":2,\"reserved\":0}");
+        when(mapper.approveOrder(eq(ID), eq(TENANT), any())).thenReturn(1);
 
         FulfillmentService.Result reserved = service.confirm(USER, TENANT, ID);
-        assertThat(reserved.actions()).containsExactly("✓ 库存预留成功");
+        assertThat(reserved.actions()).containsExactly("库存检查通过，尚未预留库存");
         verify(mapper, never()).insertProduction(any(), any(), any(), any(), any(), any());
 
-        when(mapper.findBalance(PRODUCT)).thenReturn(null);
+        when(mapper.findBalance(PRODUCT, TENANT)).thenReturn(null);
         when(mapper.findDraftProduction(PRODUCT)).thenReturn("PO-existing");
         FulfillmentService.Result existing = service.confirm(USER, TENANT, ID);
         assertThat(existing.actions()).containsExactly("⚠ 产品 螺栓 已有生产订单: PO-existing");
@@ -97,8 +130,22 @@ class FulfillmentServiceTest {
     }
 
     @Test
+    void multipleVisibleBalancesAreNotChosenByRowId() {
+        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":0}");
+        when(mapper.findItems(ID)).thenReturn(
+                "[{\"productId\":\"" + PRODUCT + "\",\"productName\":\"螺栓\",\"quantity\":1}]");
+        when(mapper.findBalance(PRODUCT, TENANT)).thenReturn("{\"onHand\":100,\"reserved\":0,\"matchingBalances\":2}");
+
+        FulfillmentService.Result result = service.confirm(USER, TENANT, ID);
+
+        assertThat(result.success()).isFalse();
+        assertThat(result.errors()).contains("履约失败: 产品库存存在多条可见余额，请先确认仓库及共享库存口径");
+        verify(mapper, never()).approveOrder(any(), any(), any());
+    }
+
+    @Test
     void statusFollowsTheOrderFulfillmentComparisonsIncludingCancelled() {
-        when(mapper.findOrder(ID)).thenReturn(
+        when(mapper.findOrder(ID, TENANT)).thenReturn(
                 "{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":7,"
                         + "\"createdAt\":\"2026-07-01T00:00:00\",\"updatedAt\":\"2026-07-02T00:00:00\"}");
         var status = service.status(USER, TENANT, ID);
@@ -107,12 +154,12 @@ class FulfillmentServiceTest {
         assertThat(status.get("data").get("steps")).hasSize(4);
         assertThat(status.get("data").get("steps").get(3).get("stepName").asText()).isEqualTo("已发货");
 
-        when(mapper.findOrder(ID)).thenReturn(null);
+        when(mapper.findOrder(ID, TENANT)).thenReturn(null);
         assertThatThrownBy(() -> service.status(USER, TENANT, ID))
                 .isInstanceOf(FulfillmentFailures.Missing.class)
                 .hasMessage("订单不存在: " + ID);
         assertThatThrownBy(() -> service.confirm(USER, "not-a-uuid", ID))
                 .isInstanceOf(FulfillmentFailures.AccessDenied.class);
-        verify(mapper, never()).findOrder("not-called");
+        verify(mapper, never()).findOrder("not-called", TENANT);
     }
 }

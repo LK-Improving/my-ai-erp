@@ -31,7 +31,9 @@ public class DashboardSecurityConfiguration {
 
     @Bean
     @Order(0)
-    SecurityFilterChain dashboardFilterChain(HttpSecurity http, JwtDecoder salesPilotJwtDecoder) throws Exception {
+    SecurityFilterChain dashboardFilterChain(
+            HttpSecurity http, JwtDecoder salesPilotJwtDecoder, PilotWriteAuthorizationManager writeAuthorization)
+            throws Exception {
         http
                 .securityMatcher(DashboardSecurityConfiguration::isDashboard)
                 .csrf(AbstractHttpConfigurer::disable)
@@ -41,7 +43,7 @@ public class DashboardSecurityConfiguration {
                 .logout(AbstractHttpConfigurer::disable)
                 .anonymous(AbstractHttpConfigurer::disable)
                 .exceptionHandling(handler -> handler.authenticationEntryPoint(UNAUTHENTICATED))
-                .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+                .authorizeHttpRequests(authorize -> authorize.anyRequest().access(writeAuthorization))
                 .oauth2ResourceServer(oauth -> oauth
                         .authenticationEntryPoint(UNAUTHENTICATED)
                         .jwt(jwt -> jwt.decoder(salesPilotJwtDecoder)));

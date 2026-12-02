@@ -107,6 +107,85 @@ class InventoryServiceTest {
     }
 
     @Test
+    void movementValidatesEveryStoredDeltaBeforeWriting() {
+        when(mapper.movementStatus(ID)).thenReturn(1);
+        when(mapper.findMovement(ID)).thenReturn(
+                "{\"id\":\"" + ID + "\",\"fromWarehouseId\":\"" + ID + "\",\"toWarehouseId\":\"" + OTHER + "\"}");
+        for (String quantity : new String[] {"0.01", "-1.50", "2147483648.00", "-2147483648.00"}) {
+            when(mapper.findMovementItems(ID)).thenReturn(
+                    "[{\"productId\":\"" + ID + "\",\"quantity\":1.00},{\"productId\":\"" + OTHER
+                            + "\",\"quantity\":" + quantity + "}]");
+            assertThatThrownBy(() -> service.completeMovement(USER, TENANT, ID))
+                    .isInstanceOf(InventoryFailures.Conflict.class)
+                    .hasMessageContaining("库存变动数量必须是整数且在整数范围内");
+        }
+        verify(mapper, never()).findBalance(any(), any());
+        verify(mapper, never()).insertTransaction(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), any(), any());
+        verify(mapper, never()).completeMovement(any(), any());
+    }
+
+    @Test
+    void countValidatesEveryStoredDifferenceBeforeWriting() {
+        when(mapper.countStatus(ID)).thenReturn(2);
+        when(mapper.findCount(ID)).thenReturn("{\"id\":\"" + ID + "\",\"warehouseId\":\"" + OTHER + "\"}");
+        for (String difference : new String[] {"0.50", "-0.50", "2147483648.00", "-2147483649.00"}) {
+            when(mapper.findCountItems(ID)).thenReturn(
+                    "[{\"productId\":\"" + ID + "\",\"difference\":1.00},"
+                            + "{\"productId\":\"" + OTHER + "\",\"difference\":" + difference + "}]");
+            assertThatThrownBy(() -> service.approveCount(USER, TENANT, ID))
+                    .isInstanceOf(InventoryFailures.Conflict.class)
+                    .hasMessageContaining("库存变动数量必须是整数且在整数范围内");
+        }
+        verify(mapper, never()).findBalance(any(), any());
+        verify(mapper, never()).approveCount(any(), any());
+        verify(mapper, never()).insertTransaction(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), any(), any());
+    }
+
+    @Test
+    void integerMovementAndCountDifferencesKeepExactLedgerAmounts() {
+        when(mapper.movementStatus(ID)).thenReturn(1);
+        when(mapper.findMovement(ID)).thenReturn(
+                "{\"id\":\"" + ID + "\",\"fromWarehouseId\":\"" + ID + "\",\"toWarehouseId\":\"" + OTHER + "\"}");
+        when(mapper.findMovementItems(ID)).thenReturn("[{\"productId\":\"" + ID + "\",\"quantity\":2.00}]");
+        when(mapper.findBalance(ID, ID)).thenReturn("{\"id\":\"" + ID + "\",\"quantityOnHand\":5}");
+        when(mapper.addOnHand(eq(ID), eq(-2), eq(5), any())).thenReturn(1);
+        when(mapper.completeMovement(eq(ID), any())).thenReturn(1);
+        service.completeMovement(USER, TENANT, ID);
+        verify(mapper).insertBalance(any(), any(), any(), eq(ID), eq(2), eq(OTHER));
+        verify(mapper).insertTransaction(any(), any(), any(), eq(ID), eq(new java.math.BigDecimal("-2.00")),
+                any(), eq("InventoryMovement"), any(), any(), any(), eq(2), any(), eq(ID));
+        verify(mapper).insertTransaction(any(), any(), any(), eq(ID), eq(new java.math.BigDecimal("2.00")),
+                any(), eq("InventoryMovement"), any(), any(), any(), eq(2), any(), eq(OTHER));
+
+        when(mapper.countStatus(ID)).thenReturn(2);
+        when(mapper.findCount(ID)).thenReturn("{\"id\":\"" + ID + "\",\"warehouseId\":\"" + OTHER + "\"}");
+        when(mapper.findCountItems(ID)).thenReturn("[{\"productId\":\"" + ID
+                + "\",\"difference\":-1.00,\"bookQuantity\":2.50,\"actualQuantity\":1.50}]");
+        when(mapper.findBalance(ID, OTHER)).thenReturn("{\"id\":\"" + OTHER + "\",\"quantityOnHand\":2}");
+        when(mapper.addOnHand(eq(OTHER), eq(-1), eq(2), any())).thenReturn(1);
+        when(mapper.approveCount(eq(ID), any())).thenReturn(1);
+        service.approveCount(USER, TENANT, ID);
+        verify(mapper).insertTransaction(any(), any(), any(), eq(ID), eq(new java.math.BigDecimal("-1.00")),
+                any(), eq("InventoryCount"), any(), any(), any(), eq(3), any(), eq(OTHER));
+    }
+
+    @Test
+    void countRejectsOverflowOfExistingBalance() {
+        when(mapper.countStatus(ID)).thenReturn(2);
+        when(mapper.findCount(ID)).thenReturn("{\"id\":\"" + ID + "\",\"warehouseId\":\"" + OTHER + "\"}");
+        when(mapper.findCountItems(ID)).thenReturn("[{\"productId\":\"" + ID
+                + "\",\"difference\":1.00,\"bookQuantity\":0,\"actualQuantity\":1}]");
+        when(mapper.findBalance(ID, OTHER)).thenReturn(
+                "{\"id\":\"" + ID + "\",\"quantityOnHand\":2147483647}");
+        assertThatThrownBy(() -> service.approveCount(USER, TENANT, ID))
+                .isInstanceOf(InventoryFailures.Conflict.class).hasMessageContaining("库存余额超出整数范围");
+        verify(mapper, never()).addOnHand(any(), anyInt(), anyInt(), any());
+        verify(mapper, never()).approveCount(any(), any());
+    }
+
+    @Test
     void omittedWarehouseFlagsResetLikeDotNetDefaults() {
         when(mapper.updateWarehouse(any(), any(), any(), any(), any(), anyInt(), anyBoolean(), any())).thenReturn(1);
         when(mapper.findWarehouse(ID)).thenReturn("{\"id\":\"" + ID + "\"}");

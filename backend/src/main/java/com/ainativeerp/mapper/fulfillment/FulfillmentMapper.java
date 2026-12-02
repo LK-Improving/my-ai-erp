@@ -18,10 +18,11 @@ public interface FulfillmentMapper {
                     to_char("CreatedAt", 'YYYY-MM-DD"T"HH24:MI:SS') AS "createdAt",
                     to_char("UpdatedAt", 'YYYY-MM-DD"T"HH24:MI:SS') AS "updatedAt"
                 FROM "SalesOrders"
-                WHERE "Id" = CAST(#{id} AS uuid) AND "IsDeleted" = FALSE
+                WHERE "Id" = CAST(#{id} AS uuid) AND "TenantId" = CAST(#{tenantId} AS uuid)
+                  AND "IsDeleted" = FALSE
             ) row_data
             """)
-    String findOrder(@Param("id") String id);
+    String findOrder(@Param("id") String id, @Param("tenantId") String tenantId);
 
     @Select("""
             SELECT COALESCE(jsonb_agg(to_jsonb(row_data)), '[]'::jsonb)::text FROM (
@@ -36,14 +37,18 @@ public interface FulfillmentMapper {
 
     @Select("""
             SELECT to_jsonb(row_data)::text FROM (
-                SELECT "QuantityOnHand" AS "onHand", "QuantityReserved" AS "reserved"
+                SELECT "QuantityOnHand" AS "onHand", "QuantityReserved" AS "reserved",
+                    COUNT(*) OVER () AS "matchingBalances"
                 FROM "InventoryBalances"
                 WHERE "ProductId" = CAST(#{productId} AS uuid)
+                  AND "IsDeleted" = FALSE
+                  AND ("TenantId" = CAST(#{tenantId} AS uuid)
+                       OR "TenantId" = CAST('00000000-0000-0000-0000-000000000000' AS uuid))
                 ORDER BY "Id"
                 LIMIT 1
             ) row_data
             """)
-    String findBalance(@Param("productId") String productId);
+    String findBalance(@Param("productId") String productId, @Param("tenantId") String tenantId);
 
     @Select("""
             SELECT "OrderNo" FROM "ProductionOrders"
@@ -72,7 +77,9 @@ public interface FulfillmentMapper {
     @Update("""
             UPDATE "SalesOrders"
             SET "Status" = 2, "UpdatedAt" = #{updatedAt,jdbcType=TIMESTAMP}
-            WHERE "Id" = CAST(#{id} AS uuid) AND "IsDeleted" = FALSE
+            WHERE "Id" = CAST(#{id} AS uuid) AND "TenantId" = CAST(#{tenantId} AS uuid)
+              AND "IsDeleted" = FALSE
             """)
-    int approveOrder(@Param("id") String id, @Param("updatedAt") LocalDateTime updatedAt);
+    int approveOrder(@Param("id") String id, @Param("tenantId") String tenantId,
+                     @Param("updatedAt") LocalDateTime updatedAt);
 }

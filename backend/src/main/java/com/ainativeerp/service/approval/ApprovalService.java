@@ -46,18 +46,19 @@ public class ApprovalService {
     }
 
     @Transactional
-    public PendingApprovals pending(String username, String tenantId, String userId) {
+    public PendingApprovals pending(String username, String tenantId, String userId, boolean canApprove) {
         authorize(username, tenantId);
         LocalDateTime now = utcNow();
         approvals.expireOverdue(tenantId, now);
-        List<ApprovalView> items = ApprovalView.from(approvals.selectPending(tenantId, blankToNull(userId)));
+        String requestedBy = canApprove ? blankToNull(userId) : username;
+        List<ApprovalView> items = ApprovalView.from(approvals.selectPending(tenantId, requestedBy));
         return new PendingApprovals(items.size(), items);
     }
 
-    public ApprovalView get(String username, String tenantId, String id) {
+    public ApprovalView get(String username, String tenantId, String id, boolean canApprove) {
         authorize(username, tenantId);
         ApprovalRow row = approvals.selectById(tenantId, uuid(id));
-        if (row == null) {
+        if (row == null || (!canApprove && !username.equals(row.getRequestedBy()))) {
             throw new ApprovalFailures.NotFound("审批请求 " + id + " 不存在");
         }
         return ApprovalView.from(row);
