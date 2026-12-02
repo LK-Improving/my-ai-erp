@@ -44,8 +44,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "spring.profiles.active=sqlserver,sales-pilot",
-        "spring.datasource.url=jdbc:sqlserver://127.0.0.1:1;databaseName=skeleton;loginTimeout=1;connectRetryCount=0",
+        "spring.profiles.active=postgres,sales-pilot",
+        "spring.flyway.enabled=false",
+        "spring.datasource.hikari.initialization-fail-timeout=-1",
+        "spring.datasource.url=jdbc:postgresql://127.0.0.1:1/erp?connectTimeout=1",
         "spring.datasource.username=skeleton",
         "spring.datasource.password=skeleton",
         "erp.sales-pilot.jwt-secret=synthetic-pilot-jwt-secret-32bytes!",

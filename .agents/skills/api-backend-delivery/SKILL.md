@@ -1,6 +1,6 @@
 ---
 name: api-backend-delivery
-description: "在 My AI ERP 的 Spring 后端按契约交付并验证销售试点接口。"
+description: "在 My AI ERP 的 Spring 后端按契约交付并验证已确认的只读接口，以及财务、人力、生产、采购、库存写入，审计查询，导入导出和履约确认。"
 ---
 
 # Java 后端交付

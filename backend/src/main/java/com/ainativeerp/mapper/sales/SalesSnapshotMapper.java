@@ -36,25 +36,26 @@ public interface SalesSnapshotMapper {
             @Result(column = "isDeleted", property = "isDeleted")
     })
     @Select("""
-            SELECT TOP (1)
-                Id AS id,
-                StatDate AS statDate,
-                TotalOrders AS totalOrders,
-                TotalOrderAmount AS totalOrderAmount,
-                ShippedOrders AS shippedOrders,
-                CompletedOrders AS completedOrders,
-                TotalCustomers AS totalCustomers,
-                NewCustomers AS newCustomers,
-                TopProducts AS topProducts,
-                SalesTrend AS salesTrend,
-                GrowthRate AS growthRate,
-                CreatedAt AS createdAt,
-                CreatedBy AS createdBy,
-                UpdatedAt AS updatedAt,
-                UpdatedBy AS updatedBy,
-                IsDeleted AS isDeleted
-            FROM SalesDashboards
-            ORDER BY StatDate DESC
+            SELECT
+                "Id" AS id,
+                "StatDate" AS statDate,
+                "TotalOrders" AS totalOrders,
+                "TotalOrderAmount" AS totalOrderAmount,
+                "ShippedOrders" AS shippedOrders,
+                "CompletedOrders" AS completedOrders,
+                "TotalCustomers" AS totalCustomers,
+                "NewCustomers" AS newCustomers,
+                "TopProducts" AS topProducts,
+                "SalesTrend" AS salesTrend,
+                "GrowthRate" AS growthRate,
+                "CreatedAt" AS createdAt,
+                "CreatedBy" AS createdBy,
+                "UpdatedAt" AS updatedAt,
+                "UpdatedBy" AS updatedBy,
+                "IsDeleted" AS isDeleted
+            FROM "SalesDashboards"
+            ORDER BY "StatDate" DESC
+            LIMIT 1
             """)
     SalesSnapshot selectLatest();
 

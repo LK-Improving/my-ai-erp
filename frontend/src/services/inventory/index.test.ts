@@ -111,10 +111,39 @@ describe('库存域服务', () => {
       'GET /api/Product?pageSize=200',
       'GET /api/InventoryTransaction?pageSize=200',
     ]);
+    expect(calls.some((call) => call.url.includes('://') || call.url.includes('/Warehouse'))).toBe(false);
+    expect(new Set(calls.map((call) => new URL(call.url, 'http://app.local').host))).toEqual(
+      new Set(['app.local']),
+    );
     expect(calls.every((call) => call.auth === 'Bearer synthetic-bearer-token-not-real')).toBe(true);
     expect(snapshot.rows).toHaveLength(3);
     expect(snapshot.transactions).toHaveLength(4);
   });
+
+  it.each([{ pilot: 'off' }, { pilot: 'on' }])(
+    '试点 $pilot 时，产品列表仍请求原来的同源路径',
+    async ({ pilot }) => {
+      window.localStorage.clear();
+      writeSession('synthetic-bearer-token-not-real', { tenantId: 'tenant-synth' });
+      if (pilot === 'on') window.localStorage.setItem('erp.javaPilot', 'on');
+      const calls: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, init: RequestInit = {}) => {
+          calls.push(String(init.method ?? 'GET') + ' ' + url);
+          if (url.includes('Product')) return jsonResponse({ success: true, data: { items: PRODUCTS } });
+          return jsonResponse({ success: true, data: { items: TRANSACTIONS } });
+        }),
+      );
+
+      await fetchInventorySnapshot();
+      expect(calls).toEqual(['GET /api/Product?pageSize=200', 'GET /api/InventoryTransaction?pageSize=200']);
+      expect(calls.some((line) => line.includes('://') || line.includes('/Warehouse'))).toBe(false);
+      expect(new Set(calls.map((line) => new URL(line.slice(4), 'http://app.local').host))).toEqual(
+        new Set(['app.local']),
+      );
+    },
+  );
 
   it('任一资源失败则整体失败，不展示半截库存', async () => {
     vi.stubGlobal(

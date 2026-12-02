@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  createChatRequestId,
   fetchChatHistory,
   formatStreamError,
   interpretChatEvent,
@@ -84,6 +85,7 @@ export function useChatSession(options: UseChatSessionOptions) {
   const firstTurnRef = useRef<{ userId: string; text: string; sentText: string; startedAt: number } | null>(null);
   /** 本轮请求的 controller；null 表示没有在途请求。 */
   const streamAbortRef = useRef<AbortController | null>(null);
+  const unacknowledgedRef = useRef<ChatStreamBody | null>(null);
   const historyAbortRef = useRef<AbortController | null>(null);
 
   const messagePrefix = storageKey;
@@ -222,7 +224,12 @@ export function useChatSession(options: UseChatSessionOptions) {
       const controller = new AbortController();
       streamAbortRef.current = controller;
 
-      const body = buildBody(text, requestConversationId);
+      const draft = buildBody(text, requestConversationId);
+      const previous = unacknowledgedRef.current;
+      const retry = previous?.conversationId === draft.conversationId && previous.message === draft.message
+        && previous.userId === draft.userId && previous.tenantId === draft.tenantId;
+      const body = { ...draft, requestId: (retry ? previous.requestId : undefined) ?? createChatRequestId() };
+      unacknowledgedRef.current = body;
       const userId = nextMessageId(messagePrefix + '-u');
       firstTurnRef.current ??= { userId, text, sentText: body.message, startedAt: Date.now() };
       setAgentProgress(null);
@@ -273,6 +280,7 @@ export function useChatSession(options: UseChatSessionOptions) {
             }
             if (action.kind === 'meta') {
               adoptConversationId(action.conversationId, generation);
+              if (unacknowledgedRef.current === body) body.conversationId = action.conversationId;
               return;
             }
             if (action.kind === 'error') {
@@ -284,6 +292,7 @@ export function useChatSession(options: UseChatSessionOptions) {
             }
             if (action.kind === 'done') {
               finished = true;
+              if (unacknowledgedRef.current === body) unacknowledgedRef.current = null;
             }
           },
         });

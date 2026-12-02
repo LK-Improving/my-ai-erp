@@ -2,6 +2,7 @@ package com.ainativeerp;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration;
 import org.springframework.boot.autoconfigure.jdbc.JdbcTemplateAutoConfiguration;
@@ -19,6 +20,7 @@ import org.springframework.core.env.Environment;
         DataSourceTransactionManagerAutoConfiguration.class,
         JdbcTemplateAutoConfiguration.class,
         SqlInitializationAutoConfiguration.class,
+        FlywayAutoConfiguration.class,
         UserDetailsServiceAutoConfiguration.class
 })
 public class ErpApplication {
@@ -28,7 +30,7 @@ public class ErpApplication {
     }
 
     /**
-     * sqlserver profile 才导入 Spring Boot 标准 JDBC 自动配置。SQL 初始化保持排除，避免执行脚本或建表。
+     * sqlserver profile 才导入 Spring Boot 标准 JDBC 自动配置。SQL 初始化和 Flyway 保持排除，避免对 SQL Server 执行脚本或建表。
      * 最终生效的地址、用户名和口令在数据源创建前校验，环境变量覆盖也算数。
      */
     @Configuration(proxyBeanMethods = false)

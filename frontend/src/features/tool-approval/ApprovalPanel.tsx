@@ -20,6 +20,8 @@ import {
 import { ApiError, toErrorMessage } from '../../services/request/errors';
 import { readUser } from '../../session/storage';
 import styles from './ApprovalPanel.less';
+import PurchaseDrafts from './PurchaseDrafts';
+import SalesDrafts from './SalesDrafts';
 
 const { Text, Paragraph } = Typography;
 
@@ -48,6 +50,7 @@ export type ApprovalPanelProps = {
 type ExecutionReceipt = { decision: 'approved' | 'rejected'; execution: ApprovalExecution };
 
 export default function ApprovalPanel({ visible, onClose, onDecided }: ApprovalPanelProps) {
+  const [tab, setTab] = useState<'pending' | 'sales' | 'purchase'>('pending');
   const [items, setItems] = useState<ApprovalItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -166,6 +169,12 @@ export default function ApprovalPanel({ visible, onClose, onDecided }: ApprovalP
       </div>
 
       <div className={styles.body}>
+        <Space style={{ marginBottom: 12 }} wrap>
+          <Button type={tab === 'pending' ? 'primary' : 'default'} onClick={() => setTab('pending')}>工具待办</Button>
+          <Button type={tab === 'sales' ? 'primary' : 'default'} onClick={() => setTab('sales')}>销售草稿</Button>
+          <Button type={tab === 'purchase' ? 'primary' : 'default'} onClick={() => setTab('purchase')}>采购草稿</Button>
+        </Space>
+        {tab === 'sales' ? <SalesDrafts /> : tab === 'purchase' ? <PurchaseDrafts /> : <>
         {loadError ? (
           <Alert
             type="error"
@@ -282,6 +291,7 @@ export default function ApprovalPanel({ visible, onClose, onDecided }: ApprovalP
             }}
           />
         )}
+        </>}
       </div>
     </div>
   );

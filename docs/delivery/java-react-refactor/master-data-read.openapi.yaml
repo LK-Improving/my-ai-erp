@@ -1,0 +1,132 @@
+openapi: 3.0.3
+info:
+  title: AiNativeERP 主数据只读试点
+  version: 0.1.0
+  description: >
+    技术冻结稿 master-data-p0-read-contract.md 的 Java 只读面。
+    仅在 sqlserver、sales-pilot、master-data-pilot 同时启用时存在。
+    不包含写入口。产品价格是 JSON 数字。列表不按 TenantId 过滤。
+paths:
+  /api/Customer:
+    get:
+      summary: 客户裸数组
+      parameters:
+        - in: query
+          name: keyword
+          schema: { type: string }
+        - in: query
+          name: pageIndex
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: pageSize
+          schema: { type: integer, default: 50 }
+      responses:
+        '200':
+          description: CustomerDto 数组。level 与 status 是枚举名。
+        '401':
+          description: 无 Bearer 体，仅 WWW-Authenticate。
+        '403':
+          description: 已认证但不在允许名单。不查询。
+  /api/Product:
+    get:
+      summary: 产品裸数组，最多 200 条
+      parameters:
+        - in: query
+          name: keyword
+          schema: { type: string }
+      responses:
+        '200':
+          description: ProductDto 数组。standardPrice 与 costPrice 是 JSON 数字。pageSize 被忽略。
+        '401':
+          description: 无 Bearer 体。
+        '403':
+          description: 不在允许名单。不查询。
+  /api/Supplier:
+    get:
+      summary: 供应商分页包
+      parameters:
+        - { in: query, name: keyword, schema: { type: string } }
+        - { in: query, name: level, schema: { type: integer } }
+        - { in: query, name: status, schema: { type: integer } }
+        - { in: query, name: pageIndex, schema: { type: integer, default: 1 } }
+        - { in: query, name: pageSize, schema: { type: integer, default: 20 } }
+      responses:
+        '200':
+          description: success、items、total、pageIndex、pageSize、totalPages。level 与 status 是数字。
+        '401':
+          description: 无 Bearer 体。
+        '403':
+          description: 不在允许名单。不查询。
+  /api/Supplier/{id}:
+    get:
+      summary: 供应商按主键
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: '{ success, data, message, errorCode }'
+        '404':
+          description: ApiResponse 失败，errorCode 为 NOT_FOUND。
+  /api/Supplier/code/{code}:
+    get:
+      summary: 供应商按编码
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: 找到则 success 包；找不到按现行服务抛错，试点返回 404 NOT_FOUND，且已查询。
+  /api/Warehouse:
+    get:
+      summary: 仓库分页包
+      parameters:
+        - { in: query, name: keyword, schema: { type: string } }
+        - { in: query, name: type, schema: { type: integer } }
+        - { in: query, name: isActive, schema: { type: boolean } }
+        - { in: query, name: pageIndex, schema: { type: integer, default: 1 } }
+        - { in: query, name: pageSize, schema: { type: integer, default: 20 } }
+      responses:
+        '200':
+          description: 顶层分页包。type 是数字。
+  /api/Warehouse/{id}:
+    get:
+      summary: 仓库按主键
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: success 包
+        '404':
+          description: 不存在
+  /api/Department:
+    get:
+      summary: 部门分页包。不排除 IsDeleted。
+      parameters:
+        - { in: query, name: parentDepartmentId, schema: { type: string, format: uuid } }
+        - { in: query, name: isActive, schema: { type: boolean } }
+        - { in: query, name: pageIndex, schema: { type: integer, default: 1 } }
+        - { in: query, name: pageSize, schema: { type: integer, default: 20 } }
+      responses:
+        '200':
+          description: 顶层分页包，不含下级和员工集合。
+  /api/Department/{id}:
+    get:
+      summary: 部门按主键，含上级、下级和员工
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: success 包
+        '404':
+          description: 不存在

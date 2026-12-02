@@ -71,17 +71,51 @@ describe('采购域服务', () => {
     expect(result.orders).toHaveLength(1);
     expect(result.suppliers).toHaveLength(1);
     expect(result.products).toHaveLength(2);
-    expect(calls.map((call) => call.url).sort()).toEqual([
+    const urls = calls.map((call) => call.url);
+    expect(urls.sort()).toEqual([
       '/api/Product?pageSize=200',
       '/api/PurchaseOrder?pageSize=200',
       '/api/Supplier?pageSize=200',
     ]);
+    expect(urls).toContain('/api/Supplier?pageSize=200');
+    expect(urls).toContain('/api/Product?pageSize=200');
+    expect(urls.some((url) => url.includes('://') || url.includes('/Warehouse'))).toBe(false);
+    expect(new Set(urls.map((url) => new URL(url, 'http://app.local').host))).toEqual(new Set(['app.local']));
     for (const call of calls) {
       expect((call.init.headers as Record<string, string>).Authorization).toBe(
         'Bearer synthetic-bearer-token-not-real',
       );
     }
   });
+
+  it.each([{ pilot: 'off' }, { pilot: 'on' }])(
+    '试点 $pilot 时，供应商与产品仍请求原来的同源路径',
+    async ({ pilot }) => {
+      if (pilot === 'on') window.localStorage.setItem('erp.javaPilot', 'on');
+      const { calls } = recordCalls({
+        '/api/PurchaseOrder?pageSize=200': () =>
+          jsonResponse({ data: { items: [{ id: 'po-1', orderNo: 'PO-SYN-0001' }] } }),
+        '/api/Supplier?pageSize=200': () =>
+          jsonResponse({ data: { items: [{ id: 's-1', supplierName: '合成供应商甲' }] } }),
+        '/api/Product?pageSize=200': () => jsonResponse({ data: { items: products } }),
+      });
+
+      const result = await fetchPurchaseOverview();
+      const urls = calls.map((call) => call.url);
+
+      expect(result.suppliers).toHaveLength(1);
+      expect(result.products).toHaveLength(2);
+      expect(urls.sort()).toEqual([
+        '/api/Product?pageSize=200',
+        '/api/PurchaseOrder?pageSize=200',
+        '/api/Supplier?pageSize=200',
+      ]);
+      expect(urls).toContain('/api/Supplier?pageSize=200');
+      expect(urls).toContain('/api/Product?pageSize=200');
+      expect(urls.some((url) => url.includes('://') || url.includes('/Warehouse'))).toBe(false);
+      expect(new Set(urls.map((url) => new URL(url, 'http://app.local').host))).toEqual(new Set(['app.local']));
+    },
+  );
 
   it('只读资源失败时整体失败并保留服务端文案', async () => {
     recordCalls({

@@ -82,6 +82,7 @@ export type ChatStreamBody = {
   conversationId: string;
   userId: string;
   tenantId: string;
+  requestId?: string;
 };
 
 export function buildChatStreamBody(
@@ -211,6 +212,17 @@ export async function deleteChatConversation(
   );
 }
 
+export function createChatRequestId(): string | undefined {
+  const crypto = globalThis.crypto;
+  if (crypto?.randomUUID) return crypto.randomUUID();
+  if (!crypto?.getRandomValues) return undefined;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
 export type PaletteChatResult = {
   ok: boolean;
   message: string;
@@ -221,12 +233,13 @@ export type PaletteChatResult = {
  * 旧版只认 `success && message`，其余一律提示「无法解析该命令」；这里把判定结果交回调用方。
  */
 export async function sendPaletteMessage(
-  input: { message: string; userId: string; tenantId: string },
+  input: { message: string; userId: string; tenantId: string; requestId?: string },
   signal?: AbortSignal,
 ): Promise<PaletteChatResult> {
   const { data } = await requestJson<{ success?: boolean; message?: string }>('/chat/send', {
     method: 'POST',
-    body: { message: input.message, userId: input.userId, tenantId: input.tenantId },
+    body: { message: input.message, userId: input.userId, tenantId: input.tenantId,
+      requestId: input.requestId ?? createChatRequestId() },
     signal,
   });
   const message = typeof data?.message === 'string' ? data.message : '';

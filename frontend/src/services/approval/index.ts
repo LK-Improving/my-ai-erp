@@ -132,6 +132,44 @@ export async function rejectTool(
   return { decision: 'rejected', execution: { state: 'none' } };
 }
 
+export type SalesDraft = {
+  id: string;
+  requester: string;
+  payload: { customerId: string; customerName: string; items: { productId: string; productName: string; unit?: string | null; quantity: number; unitPrice: string }[] };
+  status: 'proposed' | 'pending' | 'executed' | 'rejected' | 'expired';
+  orderId?: string;
+  orderNumber?: string;
+  canConfirm: boolean;
+  canDecide: boolean;
+};
+
+export async function fetchSalesDrafts(signal?: AbortSignal): Promise<SalesDraft[]> {
+  return (await requestJson<SalesDraft[]>('/approval/sales-drafts', { signal })).data ?? [];
+}
+
+export async function actOnSalesDraft(id: string, action: 'confirm' | 'approve' | 'reject'): Promise<SalesDraft> {
+  return (await requestJson<SalesDraft>('/approval/sales-drafts/' + encodeURIComponent(id) + '/' + action, { method: 'POST' })).data;
+}
+
+export type PurchaseDraft = {
+  id: string;
+  requester: string;
+  payload: { supplierId: string; supplierName: string; items: { productId: string; productName: string; unit?: string | null; quantity: number; unitPrice: string }[] };
+  status: 'proposed' | 'pending' | 'executed' | 'rejected' | 'expired';
+  orderId?: string;
+  orderNumber?: string;
+  canConfirm: boolean;
+  canDecide: boolean;
+};
+
+export async function fetchPurchaseDrafts(signal?: AbortSignal): Promise<PurchaseDraft[]> {
+  return (await requestJson<PurchaseDraft[]>('/approval/purchase-drafts', { signal })).data ?? [];
+}
+
+export async function actOnPurchaseDraft(id: string, action: 'confirm' | 'approve' | 'reject'): Promise<PurchaseDraft> {
+  return (await requestJson<PurchaseDraft>('/approval/purchase-drafts/' + encodeURIComponent(id) + '/' + action, { method: 'POST' })).data;
+}
+
 export function isPendingApproval(item: ApprovalItem): boolean {
   return item.status === 0;
 }

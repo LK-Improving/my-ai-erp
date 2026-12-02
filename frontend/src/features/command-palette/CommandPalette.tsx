@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AssistantIcon from '../../components/AssistantIcon';
 import { menuItems } from '../../layout/routeMeta';
 import {
+  createChatRequestId,
   resolveChatIdentity,
   resolvePaletteUserId,
   sendPaletteMessage,
@@ -88,6 +89,7 @@ export default function CommandPalette() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const unacknowledgedRef = useRef<Parameters<typeof sendPaletteMessage>[0] | null>(null);
   const actions = useMemo(buildActions, []);
 
   // Ctrl/Cmd+K 开关；Escape 关闭。旧版用 ctrlKey||metaKey + key==='k'。
@@ -140,16 +142,16 @@ export default function CommandPalette() {
     try {
       const user = readUser();
       const identity = resolveChatIdentity(user);
-      const result = await sendPaletteMessage(
-        {
-          message,
-          // 旧版命令面板取 user.id，另两个入口取 user.username；差保持原样。
-          userId: resolvePaletteUserId(user),
-          tenantId: identity.tenantId,
-        },
-        controller.signal,
-      );
+      // 旧版命令面板取 user.id，另两个入口取 user.username。
+      const userId = resolvePaletteUserId(user);
+      const previous = unacknowledgedRef.current;
+      const retry = previous?.message === message && previous.userId === userId && previous.tenantId === identity.tenantId;
+      const input = { message, userId, tenantId: identity.tenantId,
+        requestId: (retry ? previous.requestId : undefined) ?? createChatRequestId() };
+      unacknowledgedRef.current = input;
+      const result = await sendPaletteMessage(input, controller.signal);
       if (abortRef.current !== controller) return;
+      if (result.ok) unacknowledgedRef.current = null;
       setAiResult(result.ok ? result.message : '无法解析该命令，请尝试更具体的描述。');
     } catch (error) {
       if (abortRef.current !== controller) return;

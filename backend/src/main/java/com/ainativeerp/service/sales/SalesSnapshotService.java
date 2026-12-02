@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.transaction.annotation.Transactional;
 
 @Configuration(proxyBeanMethods = false)
-@Profile("sqlserver & sales-pilot")
+@Profile("postgres & sales-pilot")
 class SalesSnapshotConfiguration {
 
     @Bean

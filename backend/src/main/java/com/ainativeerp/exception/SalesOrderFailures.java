@@ -31,4 +31,16 @@ public final class SalesOrderFailures {
             super("日期格式或区间无效");
         }
     }
+
+    public static final class BadRequest extends RuntimeException {
+        public BadRequest(String message) {
+            super(message);
+        }
+    }
+
+    public static final class Conflict extends RuntimeException {
+        public Conflict(String message) {
+            super(message);
+        }
+    }
 }

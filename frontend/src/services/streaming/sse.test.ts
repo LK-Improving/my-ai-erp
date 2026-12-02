@@ -66,6 +66,34 @@ describe('SSE 传输', () => {
     expect(init.method).toBe('POST');
   });
 
+  it('先到的 content 先回调，不等整段结束', async () => {
+    writeSession('token-1', { username: 'admin' });
+    let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const stream = new ReadableStream<Uint8Array>({
+      start(streamController) {
+        controller = streamController;
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })),
+    );
+    const seen: string[] = [];
+    const pending = streamSse({
+      body: { message: 'hi' },
+      onEvent: (event) => {
+        if (event.content) seen.push(event.content);
+      },
+    });
+    const encoder = new TextEncoder();
+    controller?.enqueue(encoder.encode('data: {"type":"content","content":"甲"}\n\n'));
+    await vi.waitFor(() => expect(seen).toEqual(['甲']));
+    controller?.enqueue(encoder.encode('data: {"type":"content","content":"乙"}\n\n'));
+    controller?.close();
+    await pending;
+    expect(seen).toEqual(['甲', '乙']);
+  });
+
   it('error 事件带出可读信息', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => sseResponse(['data: {"type":"error","message":"模型超时"}\n'])));
     const events: Array<{ type: string; message?: string }> = [];

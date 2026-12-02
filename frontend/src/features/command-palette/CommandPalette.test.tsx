@@ -87,7 +87,31 @@ describe('命令面板', () => {
       message: '库存预警',
       userId: 'user-synth-1',
       tenantId: 'tenant-synth',
+      requestId: expect.stringMatching(/^[0-9a-f-]{36}$/i),
     });
+  });
+
+  it('响应丢失后原样重发使用同一 requestId，收到结果后恢复生成新 ID', async () => {
+    let attempts = 0;
+    const calls = stubFetch(() => {
+      attempts += 1;
+      if (attempts === 1) throw new Error('响应丢失');
+      return json({ success: true, message: '提案已生成' });
+    });
+    render(<CommandPalette />);
+    await openPalette();
+    await userEvent.type(await screen.findByTestId('command-palette-input'), '生成销售草稿');
+    const run = () => userEvent.click(screen.getByTestId('command-palette-ai-row'));
+    await run();
+    await screen.findByText(/请求失败/);
+    await run();
+    await screen.findByText('提案已生成');
+    await run();
+    await waitFor(() => expect(calls).toHaveLength(3));
+    const ids = calls.map((call) => JSON.parse(String(call.body)).requestId);
+    expect(ids[0]).toBeTruthy();
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[1]);
   });
 
   it('success=false 时按旧版提示无法解析，不伪造回复', async () => {

@@ -125,8 +125,9 @@ class SalesSnapshotServiceTest {
         String sql = String.join(" ", SalesSnapshotMapper.class.getMethod("selectLatest").getAnnotation(Select.class).value())
                 .replaceAll("\\s+", " ")
                 .toLowerCase(Locale.ROOT);
-        assertThat(sql).startsWith("select top (1) ");
-        assertThat(sql).contains("from salesdashboards order by statdate desc");
+        assertThat(sql).startsWith("select ");
+        assertThat(sql).contains("from \"salesdashboards\" order by \"statdate\" desc limit 1");
+        assertThat(sql).doesNotContain(" top ");
         assertThat(sql).doesNotContain(" insert ", " update ", " delete ", " merge ", " drop ", " alter ", " create ");
         for (String column : List.of(
                 "id", "statdate", "totalorders", "totalorderamount", "shippedorders", "completedorders",

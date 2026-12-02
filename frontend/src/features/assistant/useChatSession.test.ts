@@ -54,6 +54,26 @@ describe('会话历史合并的会话/代次约束', () => {
     vi.unstubAllGlobals();
   });
 
+  it('HTTP 无 randomUUID 时也发送 UUID，断线重发复用，完整回合后再发换新', async () => {
+    const entropy = globalThis.crypto;
+    vi.stubGlobal('crypto', { getRandomValues: entropy.getRandomValues.bind(entropy) });
+    const ids: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      if (url !== '/api/chat/stream') return json({ messages: [] });
+      ids.push(JSON.parse(String(init.body)).requestId);
+      if (ids.length === 1) throw new Error('响应丢失');
+      return sseStream(['data: {"type":"content","content":"提案结果"}\n\ndata: {"type":"done"}\n\n']);
+    }));
+    const { result } = mountSession({ loadHistoryOnMount: false });
+    for (let index = 0; index < 3; index += 1) {
+      await act(async () => { await result.current.send('创建同样的草稿'); });
+    }
+    expect(ids).toHaveLength(3);
+    expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[1]);
+  });
+
   it('先发出的历史请求晚到时，不覆盖本轮已经可见的用户消息和回复', async () => {
     // 历史请求永远挂起，直到测试显式放行 —— 复现旧版 B09 的时序。
     let releaseHistory: (() => void) | null = null;

@@ -18,6 +18,7 @@ import com.ainativeerp.controller.sales.SalesSnapshotController;
 import com.zaxxer.hikari.HikariDataSource;
 
 import org.apache.ibatis.session.SqlSessionFactory;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringApplication;
@@ -43,6 +44,7 @@ class ErpApplicationStartupTest {
     void startsWithoutDatabaseAndDeniesHttp() {
         assertThat(context.getEnvironment().getActiveProfiles()).doesNotContain("sqlserver");
         assertThat(context.getBeanNamesForType(DataSource.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(Flyway.class)).isEmpty();
         assertThat(context.getBeanNamesForType(SqlSessionFactory.class)).isEmpty();
         assertThat(context.getBeansOfType(UserDetailsService.class)).isEmpty();
         assertThat(context.getBeanNamesForType(SalesSnapshotController.class)).isEmpty();
@@ -91,6 +93,7 @@ class ErpApplicationStartupTest {
                 "spring.datasource.username", "skeleton",
                 "spring.datasource.password", "skeleton"))) {
             HikariDataSource dataSource = started.getBean(HikariDataSource.class);
+            assertThat(started.getBeanNamesForType(Flyway.class)).isEmpty();
             assertThat(dataSource.getMinimumIdle()).isZero();
             assertThat(dataSource.getInitializationFailTimeout()).isEqualTo(-1L);
             if (dataSource.getHikariPoolMXBean() != null) {
@@ -125,16 +128,18 @@ class ErpApplicationStartupTest {
     private static ConfigurableApplicationContext startPilot(Map<String, Object> overrides) {
         Map<String, Object> properties = new HashMap<>();
         properties.put("server.port", "0");
-        properties.put("spring.datasource.url", "jdbc:sqlserver://127.0.0.1:1;databaseName=skeleton;loginTimeout=1;connectRetryCount=0");
+        properties.put("spring.datasource.url", "jdbc:postgresql://127.0.0.1:1/erp?connectTimeout=1");
         properties.put("spring.datasource.username", "skeleton");
         properties.put("spring.datasource.password", "skeleton");
+        properties.put("spring.flyway.enabled", "false");
+        properties.put("spring.datasource.hikari.initialization-fail-timeout", "-1");
         properties.put("erp.sales-pilot.jwt-secret", "synthetic-pilot-jwt-secret-32bytes!");
         properties.put("erp.sales-pilot.jwt-issuer", "test-issuer");
         properties.put("erp.sales-pilot.jwt-audience", "test-audience");
         properties.put("erp.sales-pilot.allowed-identities", "pilot.user@tenant-a");
         properties.putAll(overrides);
         SpringApplication application = new SpringApplication(ErpApplication.class);
-        application.setAdditionalProfiles("sqlserver", "sales-pilot");
+        application.setAdditionalProfiles("postgres", "sales-pilot");
         application.addInitializers(context -> context.getEnvironment().getPropertySources()
                 .addFirst(new MapPropertySource("sales-pilot-test-overrides", properties)));
         return application.run();

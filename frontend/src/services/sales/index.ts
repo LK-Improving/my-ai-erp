@@ -132,7 +132,8 @@ export async function fetchSalesOverview(signal?: AbortSignal): Promise<SalesOve
     requestData<unknown>('/Customer?pageSize=200', { signal }),
     requestData<unknown>('/Product', { signal }),
   ]);
-  // 试点开启时，订单列表改由 Java 的同一路由提供；客户与产品目录仍读旧接口。
+  // 订单、客户、产品仍请求原来的路径；试点开启时，这些 GET 都属于 Java 试点路由集，由网关选择应答方。
+  // 客户和产品的 URL、query、normalizeList 保持不变。
   return {
     orders: normalizeList<SalesOrder>(orders),
     customers: normalizeList<SalesCustomer>(customers),

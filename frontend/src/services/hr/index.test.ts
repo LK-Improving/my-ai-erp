@@ -44,11 +44,15 @@ describe('人力域只读契约', () => {
     expect(DEPARTMENT_PATH).toBe('/Department?pageSize=200');
     expect(ATTENDANCE_PATH).toBe('/Attendance?pageSize=200');
     const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>;
-    expect(calls.map(([url]) => url).sort()).toEqual([
+    const urls = calls.map(([url]) => url);
+    expect(urls.sort()).toEqual([
       '/api/Attendance?pageSize=200',
       '/api/Department?pageSize=200',
       '/api/Employee?pageSize=200',
     ]);
+    expect(urls).toContain('/api/Department?pageSize=200');
+    expect(urls.some((url) => url.includes('://') || url.includes('/Warehouse'))).toBe(false);
+    expect(new Set(urls.map((url) => new URL(url, 'http://app.local').host))).toEqual(new Set(['app.local']));
     for (const [, init] of calls) {
       expect(init.method).toBe('GET');
       expect((init.headers as Record<string, string>).Authorization).toBe('Bearer synthetic-bearer-token');
@@ -57,6 +61,33 @@ describe('人力域只读契约', () => {
     expect(departments[0]).toMatchObject({ departmentName: '合成部门' });
     expect(attendance[0]).toMatchObject({ employee: { name: '张三' } });
   });
+
+  it.each([{ pilot: 'off' }, { pilot: 'on' }])(
+    '试点 $pilot 时，部门列表仍请求原来的同源路径',
+    async ({ pilot }) => {
+      if (pilot === 'on') window.localStorage.setItem('erp.javaPilot', 'on');
+      const fetchMock = vi.fn(async (url: string) => {
+        const body =
+          url === '/api/Department?pageSize=200'
+            ? { success: true, data: { items: [{ id: 'd1', departmentName: '合成部门' }] } }
+            : { message: '未建模的请求 ' + url };
+        const status = url === '/api/Department?pageSize=200' ? 200 : 500;
+        return new Response(JSON.stringify(body), {
+          status,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const departments = await fetchDepartments();
+      const urls = (fetchMock.mock.calls as unknown as Array<[string]>).map(([url]) => url);
+
+      expect(departments[0]).toMatchObject({ departmentName: '合成部门' });
+      expect(urls).toEqual(['/api/Department?pageSize=200']);
+      expect(urls.some((url) => url.includes('://') || url.includes('/Warehouse'))).toBe(false);
+      expect(new Set(urls.map((url) => new URL(url, 'http://app.local').host))).toEqual(new Set(['app.local']));
+    },
+  );
 
   it('空数组响应归一化为 []，不当成错误', async () => {
     vi.stubGlobal('fetch', vi.fn(async () =>

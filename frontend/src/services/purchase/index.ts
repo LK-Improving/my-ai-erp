@@ -3,6 +3,9 @@ import { normalizeList, requestData, requestJson } from '../request/client';
 /**
  * 采购域服务：复用共享传输的 Bearer / AbortSignal / 错误收敛，不新造接口。
  * URL、请求体字段与响应形状对齐旧版 frontend/src/pages/PurchasePage.jsx（基线 README §5.2）。
+ * `GET /api/Supplier`、`GET /api/Product?pageSize=200`、`GET /api/Department?pageSize=200`
+ * 在试点开启时同样属于这组只读路由，调用代码不分支。
+ * 仓库没有页面调用方，不要新增 `/api/Warehouse` 请求。
  */
 
 export type PurchaseOrderItem = {

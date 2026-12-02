@@ -14,7 +14,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
-@Profile("sqlserver & sales-pilot")
+@Profile("postgres & sales-pilot")
 public class SalesSnapshotController {
 
     public static final String LATEST_PATH = "/api/SalesDashboard/latest";

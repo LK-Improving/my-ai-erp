@@ -1,5 +1,7 @@
 import { CloseOutlined, SendOutlined } from '@ant-design/icons';
-import { Button, Input, Space } from 'antd';
+import { Button, Drawer, Input, Space } from 'antd';
+import PurchaseDrafts from '../../features/tool-approval/PurchaseDrafts';
+import SalesDrafts from '../../features/tool-approval/SalesDrafts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   buildChatStreamBody,
@@ -51,6 +53,8 @@ function welcomeMessage(): ChatMessage {
  */
 export default function AIAssistantPage() {
   const [input, setInput] = useState('');
+  const [showDrafts, setShowDrafts] = useState(false);
+  const [showPurchaseDrafts, setShowPurchaseDrafts] = useState(false);
   const [sessions, setSessions] = useState<ChatConversation[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const sessionsAbortRef = useRef<AbortController | null>(null);
@@ -204,6 +208,18 @@ export default function AIAssistantPage() {
         onDelete={handleDelete}
       />
       <div className={styles.main}>
+        <div style={{ padding: '8px 16px' }}>
+          <Space size="small">
+            <Button size="small" onClick={() => setShowDrafts(true)}>销售草稿</Button>
+            <Button size="small" onClick={() => setShowPurchaseDrafts(true)}>采购草稿</Button>
+          </Space>
+        </div>
+        <Drawer title="销售草稿" open={showDrafts} onClose={() => setShowDrafts(false)}>
+          {showDrafts && <SalesDrafts />}
+        </Drawer>
+        <Drawer title="采购草稿" open={showPurchaseDrafts} onClose={() => setShowPurchaseDrafts(false)}>
+          {showPurchaseDrafts && <PurchaseDrafts />}
+        </Drawer>
         <div className={styles.scroll}>
           <div className={styles.scrollInner}>
             <ChatMessageList

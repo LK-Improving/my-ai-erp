@@ -7,6 +7,9 @@ import { normalizeList, requestData } from '../request/client';
  * - GET /api/Attendance?pageSize=200
  * 三个请求都带 Bearer；响应按 `{ items }` / `{ data: { items } }` / 裸数组归一化。
  * 旧版没有新增、编辑或审批入口，这里也不提供。
+ * `GET /api/Supplier`、`GET /api/Product?pageSize=200`、`GET /api/Department?pageSize=200`
+ * 在试点开启时同样属于这组只读路由，调用代码不分支。
+ * 仓库没有页面调用方，不要新增 `/api/Warehouse` 请求。
  */
 
 export const EMPLOYEE_PATH = '/Employee?pageSize=200';

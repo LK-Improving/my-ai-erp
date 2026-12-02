@@ -49,7 +49,8 @@ class SalesOrderServiceTest {
     void setUp() {
         service = new SalesOrderService(
                 SalesPilotAllowList.parse("pilot.user@" + TENANT_A + ",pilot.user@tenant-a"),
-                reader);
+                reader,
+                org.mockito.Mockito.mock(com.ainativeerp.mapper.sales.SalesOrderMapper.class));
     }
 
     @Test
@@ -220,9 +221,13 @@ class SalesOrderServiceTest {
         assertThat(select).isNotNull();
         String sql = String.join("\n", select.value()).toLowerCase(Locale.ROOT);
         assertThat(sql).contains("tenantid");
-        assertThat(sql).contains("isdeleted = 0");
-        assertThat(sql).doesNotContain("products");
-        assertThat(sql).doesNotContain("productname");
+        assertThat(sql).contains("\"isdeleted\" = false");
+        assertThat(sql).doesNotContain("\"products\"");
+        if (method.getName().equals("selectLines")) {
+            assertThat(sql).contains("\"productnameatorder\" as productname");
+        } else {
+            assertThat(sql).doesNotContain("productname");
+        }
         assertThat(sql).doesNotContain("insert ");
         assertThat(sql).doesNotContain("update ");
         assertThat(sql).doesNotContain("delete ");

@@ -35,7 +35,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.mybatis.spring.annotation.MapperScan;
 
 @Configuration(proxyBeanMethods = false)
-@Profile("sqlserver & sales-pilot")
+@Profile("postgres & sales-pilot")
 @EnableConfigurationProperties(SalesPilotSecurityConfiguration.Settings.class)
 @MapperScan("com.ainativeerp.mapper.sales")
 public class SalesPilotSecurityConfiguration {

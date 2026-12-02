@@ -1,14 +1,17 @@
 package com.ainativeerp.mapper.sales;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
 import com.ainativeerp.model.sales.entity.SalesOrderRow;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Result;
 import org.apache.ibatis.annotations.Results;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface SalesOrderMapper {
@@ -30,6 +33,7 @@ public interface SalesOrderMapper {
             @Result(column = "notes", property = "notes"),
             @Result(column = "tenantId", property = "tenantId", typeHandler = SalesSnapshotMapper.UuidStringTypeHandler.class),
             @Result(column = "productId", property = "productId", typeHandler = SalesSnapshotMapper.UuidStringTypeHandler.class),
+            @Result(column = "productName", property = "productName"),
             @Result(column = "quantity", property = "quantity"),
             @Result(column = "unitPrice", property = "unitPrice"),
             @Result(column = "discount", property = "discount"),
@@ -37,40 +41,41 @@ public interface SalesOrderMapper {
     })
     @Select("""
             SELECT
-                o.Id AS id,
-                o.OrderNumber AS orderNumber,
-                o.CustomerId AS customerId,
-                c.CustomerName AS customerName,
-                o.OrderDate AS orderDate,
-                o.DeliveryDate AS deliveryDate,
-                o.Status AS status,
-                o.TotalAmount AS totalAmount,
-                o.DiscountAmount AS discountAmount,
-                o.TaxAmount AS taxAmount,
-                o.NetAmount AS netAmount,
-                o.GrossMargin AS grossMargin,
-                o.SalesPerson AS salesPerson,
-                o.Notes AS notes,
-                o.TenantId AS tenantId,
-                i.ProductId AS productId,
-                i.Quantity AS quantity,
-                i.UnitPrice AS unitPrice,
-                i.Discount AS discount,
-                i.LineTotal AS lineTotal
-            FROM SalesOrders o
-            LEFT JOIN Customers c
-                ON c.Id = o.CustomerId
-               AND c.TenantId = o.TenantId
-               AND c.IsDeleted = 0
-            LEFT JOIN SalesOrderItems i
-                ON i.SalesOrderId = o.Id
-               AND i.TenantId = o.TenantId
-               AND i.IsDeleted = 0
-            WHERE o.TenantId = CAST(#{tenantId} AS uniqueidentifier)
-              AND o.IsDeleted = 0
-              AND (#{startDate,jdbcType=TIMESTAMP} IS NULL OR o.OrderDate >= #{startDate,jdbcType=TIMESTAMP})
-              AND (#{endDate,jdbcType=TIMESTAMP} IS NULL OR o.OrderDate <= #{endDate,jdbcType=TIMESTAMP})
-            ORDER BY o.OrderDate DESC, o.Id, i.Id
+                o."Id" AS id,
+                o."OrderNumber" AS orderNumber,
+                o."CustomerId" AS customerId,
+                c."CustomerName" AS customerName,
+                o."OrderDate" AS orderDate,
+                o."DeliveryDate" AS deliveryDate,
+                o."Status" AS status,
+                o."TotalAmount" AS totalAmount,
+                o."DiscountAmount" AS discountAmount,
+                o."TaxAmount" AS taxAmount,
+                o."NetAmount" AS netAmount,
+                o."GrossMargin" AS grossMargin,
+                o."SalesPerson" AS salesPerson,
+                o."Notes" AS notes,
+                o."TenantId" AS tenantId,
+                i."ProductId" AS productId,
+                i."ProductNameAtOrder" AS productName,
+                i."Quantity" AS quantity,
+                i."UnitPrice" AS unitPrice,
+                i."Discount" AS discount,
+                i."LineTotal" AS lineTotal
+            FROM "SalesOrders" o
+            LEFT JOIN "Customers" c
+                ON c."Id" = o."CustomerId"
+               AND c."TenantId" = o."TenantId"
+               AND c."IsDeleted" = FALSE
+            LEFT JOIN "SalesOrderItems" i
+                ON i."SalesOrderId" = o."Id"
+               AND i."TenantId" = o."TenantId"
+               AND i."IsDeleted" = FALSE
+            WHERE o."TenantId" = CAST(#{tenantId} AS uuid)
+              AND o."IsDeleted" = FALSE
+              AND (CAST(#{startDate,jdbcType=TIMESTAMP} AS timestamp) IS NULL OR o."OrderDate" >= CAST(#{startDate,jdbcType=TIMESTAMP} AS timestamp))
+              AND (CAST(#{endDate,jdbcType=TIMESTAMP} AS timestamp) IS NULL OR o."OrderDate" <= CAST(#{endDate,jdbcType=TIMESTAMP} AS timestamp))
+            ORDER BY o."OrderDate" DESC, o."Id", i."Id"
             """)
     List<SalesOrderRow> selectLines(
             @Param("tenantId") String tenantId,
@@ -87,16 +92,115 @@ public interface SalesOrderMapper {
     })
     @Select("""
             SELECT
-                o.Id AS id,
-                o.OrderNumber AS orderNumber,
-                o.Status AS status,
-                o.CreatedAt AS createdAt,
-                o.UpdatedAt AS updatedAt,
-                o.TenantId AS tenantId
-            FROM SalesOrders o
-            WHERE o.Id = CAST(#{orderId} AS uniqueidentifier)
-              AND o.TenantId = CAST(#{tenantId} AS uniqueidentifier)
-              AND o.IsDeleted = 0
+                o."Id" AS id,
+                o."OrderNumber" AS orderNumber,
+                o."Status" AS status,
+                o."CreatedAt" AS createdAt,
+                o."UpdatedAt" AS updatedAt,
+                o."TenantId" AS tenantId
+            FROM "SalesOrders" o
+            WHERE o."Id" = CAST(#{orderId} AS uuid)
+              AND o."TenantId" = CAST(#{tenantId} AS uuid)
+              AND o."IsDeleted" = FALSE
             """)
     SalesOrderRow selectFulfillment(@Param("tenantId") String tenantId, @Param("orderId") String orderId);
+
+    @Select("""
+            SELECT "CustomerName" FROM "Customers"
+            WHERE "Id" = CAST(#{id} AS uuid) AND "IsDeleted" = FALSE
+            """)
+    String findCustomerName(@Param("id") String id);
+
+    @Select("""
+            <script>
+            SELECT COALESCE(jsonb_agg(to_jsonb(row_data)), '[]'::jsonb)::text FROM (
+                SELECT "Id"::text AS "id", "ProductName" AS "name", "ProductCode" AS "code",
+                    "Unit" AS "unit", "StandardPrice" AS "standardPrice", "CostPrice" AS "costPrice"
+                FROM "Products"
+                WHERE "IsDeleted" = FALSE AND "Id" IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">
+                    CAST(#{id} AS uuid)
+                </foreach>
+            ) row_data
+            </script>
+            """)
+    String findProducts(@Param("ids") List<String> ids);
+
+    @Insert("""
+            INSERT INTO "SalesOrders" (
+                "Id", "CreatedAt", "CreatedBy", "CustomerId", "DeliveryDate", "DiscountAmount",
+                "GrossMargin", "IsDeleted", "NetAmount", "Notes", "OrderDate", "OrderNumber",
+                "PaymentTerms", "SalesPerson", "ShippingAddress", "Status", "TaxAmount", "TenantId",
+                "TotalAmount")
+            VALUES (
+                CAST(#{id} AS uuid), #{createdAt,jdbcType=TIMESTAMP}, #{createdBy}, CAST(#{customerId} AS uuid),
+                #{deliveryDate,jdbcType=TIMESTAMP}, #{discountAmount}, #{grossMargin}, FALSE, #{netAmount},
+                #{notes}, #{orderDate,jdbcType=TIMESTAMP}, #{orderNumber}, #{paymentTerms}, #{salesPerson},
+                #{shippingAddress}, #{status}, #{taxAmount}, CAST(#{tenantId} AS uuid), #{totalAmount})
+            """)
+    int insertOrder(
+            @Param("id") String id,
+            @Param("createdAt") LocalDateTime createdAt,
+            @Param("createdBy") String createdBy,
+            @Param("customerId") String customerId,
+            @Param("deliveryDate") LocalDateTime deliveryDate,
+            @Param("discountAmount") BigDecimal discountAmount,
+            @Param("grossMargin") BigDecimal grossMargin,
+            @Param("netAmount") BigDecimal netAmount,
+            @Param("notes") String notes,
+            @Param("orderDate") LocalDateTime orderDate,
+            @Param("orderNumber") String orderNumber,
+            @Param("paymentTerms") String paymentTerms,
+            @Param("salesPerson") String salesPerson,
+            @Param("shippingAddress") String shippingAddress,
+            @Param("status") int status,
+            @Param("taxAmount") BigDecimal taxAmount,
+            @Param("tenantId") String tenantId,
+            @Param("totalAmount") BigDecimal totalAmount);
+
+    @Insert("""
+            INSERT INTO "SalesOrderItems" (
+                "Id", "CostPrice", "CreatedAt", "CreatedBy", "Discount", "GrossMargin", "IsDeleted",
+                "LineTotal", "Notes", "ProductId", "Quantity", "SalesOrderId", "TenantId", "UnitPrice",
+                "ProductNameAtOrder", "ProductCodeAtOrder", "UnitAtOrder")
+            VALUES (
+                CAST(#{id} AS uuid), #{costPrice}, #{createdAt,jdbcType=TIMESTAMP}, #{createdBy}, #{discount},
+                #{grossMargin}, FALSE, #{lineTotal}, #{notes}, CAST(#{productId} AS uuid), #{quantity},
+                CAST(#{orderId} AS uuid), CAST(#{tenantId} AS uuid), #{unitPrice}, #{productName},
+                #{productCode}, #{unit})
+            """)
+    int insertItem(
+            @Param("id") String id,
+            @Param("costPrice") BigDecimal costPrice,
+            @Param("createdAt") LocalDateTime createdAt,
+            @Param("createdBy") String createdBy,
+            @Param("discount") BigDecimal discount,
+            @Param("grossMargin") BigDecimal grossMargin,
+            @Param("lineTotal") BigDecimal lineTotal,
+            @Param("notes") String notes,
+            @Param("productId") String productId,
+            @Param("quantity") int quantity,
+            @Param("orderId") String orderId,
+            @Param("tenantId") String tenantId,
+            @Param("unitPrice") BigDecimal unitPrice,
+            @Param("productName") String productName,
+            @Param("productCode") String productCode,
+            @Param("unit") String unit);
+
+    @Select("""
+            SELECT "OrderNumber" FROM "SalesOrders"
+            WHERE "Id" = CAST(#{id} AS uuid) AND "TenantId" = CAST(#{tenantId} AS uuid)
+            """)
+    String findOrderNumber(@Param("tenantId") String tenantId, @Param("id") String id);
+
+    @Update("""
+            UPDATE "SalesOrders"
+            SET "Status" = #{status}, "UpdatedAt" = #{updatedAt,jdbcType=TIMESTAMP}, "UpdatedBy" = 'system'
+            WHERE "Id" = CAST(#{id} AS uuid) AND "TenantId" = CAST(#{tenantId} AS uuid)
+            """)
+    int updateStatus(
+            @Param("tenantId") String tenantId,
+            @Param("id") String id,
+            @Param("status") int status,
+            @Param("updatedAt") LocalDateTime updatedAt);
 }

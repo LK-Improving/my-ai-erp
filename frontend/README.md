@@ -14,7 +14,9 @@ PORT=3000 pnpm dev
 
 PowerShell 启动命令：`$env:PORT = '3000'; pnpm dev`。访问 `/`：未登录进入 `/login`，已有会话进入 `/dashboard`。
 
-开发服务器默认把同源 `/api` 转发到 Docker WebAPI 的 `http://127.0.0.1:5000`。如果改用 `dotnet run` 启动的本机 WebAPI（`5195`），用 `API_PROXY_TARGET=http://localhost:5195 PORT=3000 pnpm dev`；PowerShell：`$env:API_PROXY_TARGET = 'http://localhost:5195'; $env:PORT = '3000'; pnpm dev`。切换上游后请重启前端开发服务器。
+开发服务器把已迁移的业务、登录、聊天、看板分析、审批、预警及 Agent 接口转发到 Java（默认 `http://127.0.0.1:8080`，`JAVA_PROXY_TARGET` 可改）。本地完整业务配置使用 Java `postgres,sales-pilot,master-data-pilot` profiles。看板分析和聊天仍需要可用的 `CHAT_ENDPOINT`；使用外部模型时，看板摘要（可能含订单号、客户名或产品名）会发给该服务。
+
+未匹配的旧 `/api` 路径保留 .NET 兼容回退（默认 `http://127.0.0.1:5000`，`API_PROXY_TARGET` 可改）。代理配置变更后重启 `pnpm dev`；这不改变生产流量。
 
 安装不运行依赖生命周期脚本，由 `pnpm run setup` 显式生成 Umi 类型与路由；不要提交生成文件。生产部署只使用 `dist/`，宿主负责 History 回退与 API/SSE 转发；本仓库不新增生产代理配置。
 

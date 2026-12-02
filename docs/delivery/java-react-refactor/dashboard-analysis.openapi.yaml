@@ -1,0 +1,85 @@
+openapi: 3.0.3
+info:
+  title: Java 看板分析接口
+  version: 1.0.0
+  description: >-
+    根据旧 ChatController.AnalyzeDashboard 和 Umi 工作台、销售、库存、采购的实际调用对齐。
+    本地 Java 在 postgres 与 sales-pilot 同时启用时注册，正式网关未切换。
+paths:
+  /api/chat/analyze-dashboard:
+    post:
+      operationId: analyzeDashboard
+      summary: 分析调用方提交的看板摘要
+      description: >-
+        仅将四项指标与页面摘要提交给配置的 CHAT_ENDPOINT。身份只取 Bearer JWT，
+        请求体身份字段忽略；不传令牌或身份给模型。不查库、不调用工具、不读写聊天历史。
+        采购和库存页面兼容旧字段名，分析内容依据实际页面摘要。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                salesAmount:
+                  type: number
+                  default: 0
+                  nullable: true
+                orderCount:
+                  type: integer
+                  format: int32
+                  default: 0
+                  nullable: true
+                inventoryAlerts:
+                  type: integer
+                  format: int32
+                  default: 0
+                  nullable: true
+                customerCount:
+                  type: integer
+                  format: int32
+                  default: 0
+                  nullable: true
+                recentOrders:
+                  type: string
+                  maxLength: 4000
+                  nullable: true
+                tenantId:
+                  type: string
+                  nullable: true
+                  description: 兼容旧请求，忽略此字段。
+      responses:
+        '200':
+          description: 返回分析；模型缺配置、调用失败或无正文时 success 为 false，不返回上游错误原文。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, analysis, timestamp]
+                properties:
+                  success:
+                    type: boolean
+                  analysis:
+                    type: string
+                  timestamp:
+                    type: string
+                    format: date-time
+        '400':
+          description: 请求体格式无效、计数不是 32 位整数或摘要超长。
+        '401':
+          description: 未提供有效 Bearer 令牌；匿名开发开关对此接口无效。响应体为空。
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+                example: Bearer
+        '403':
+          description: JWT 中的用户名和租户不在试点允许名单；响应为 Problem Details。
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

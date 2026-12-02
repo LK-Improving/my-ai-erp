@@ -5,6 +5,9 @@ import { normalizeList, requestData, requestJson } from '../request/client';
  * 不新造接口。URL 与读取形状对齐旧版 frontend/src/pages/InventoryPage.jsx
  * 与基线 README §5.2 的库存契约：`GET /api/Product?pageSize=200`、
  * `GET /api/InventoryTransaction?pageSize=200`、`POST /api/chat/analyze-dashboard`。
+ * `GET /api/Supplier`、`GET /api/Product?pageSize=200`、`GET /api/Department?pageSize=200`
+ * 在试点开启时同样属于这组只读路由，调用代码不分支。
+ * 仓库没有页面调用方，不要新增 `/api/Warehouse` 请求。
  */
 
 /** 旧版产品字段口径：安全库存与成本价都来自产品主数据，不是独立预警接口。 */

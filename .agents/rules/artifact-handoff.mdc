@@ -1,12 +1,12 @@
 ---
 description: "My AI ERP 需求、契约、原型、实现与验收的跨角色交接规则"
-globs: "docs/delivery/**/*,.agents/handoff.md"
+globs: "docs/delivery/**/*,.agents/handoff.md,.agents/docs/**/*,.agents/tasks/**/*"
 alwaysApply: false
 ---
 
 # 产物与任务交接
 
-沿用 `docs/delivery/<任务或阶段>/`。现有重构目录按 [交付文档入口](../../docs/delivery/java-react-refactor/README.md) 组织。
+沿用 `docs/delivery/<任务或阶段>/`。现有重构目录按 [交付文档入口](../../docs/delivery/java-react-refactor/README.md) 组织。`.agents/docs/` 只做概览和导航，不把已有交付文件搬进去。`.agents/tasks/` 里的任务文件一次只放在一个状态目录。
 
 | 产物 | 交接要求 |
 | --- | --- |

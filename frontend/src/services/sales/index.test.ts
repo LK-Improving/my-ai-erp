@@ -62,17 +62,46 @@ describe('销售域服务', () => {
     expect(result.orders).toHaveLength(1);
     expect(result.customers).toHaveLength(1);
     expect(result.products).toHaveLength(2);
-    expect(calls.map((call) => call.url).sort()).toEqual([
+    const urls = calls.map((call) => call.url);
+    expect(urls.sort()).toEqual([
       '/api/Customer?pageSize=200',
       '/api/Product',
       '/api/SalesOrder',
     ]);
+    expect(result.ordersFromJavaPilot).toBe(false);
+    expect(urls.filter((url) => url.includes('/Product'))).toEqual(['/api/Product']);
+    expect(urls.some((url) => url.includes('://'))).toBe(false);
+    expect(new Set(urls.map((url) => new URL(url, 'http://app.local').host))).toEqual(new Set(['app.local']));
     for (const call of calls) {
       expect((call.init.headers as Record<string, string>).Authorization).toBe(
         'Bearer synthetic-bearer-token-not-real',
       );
     }
   });
+
+  it.each([{ pilot: 'off' }, { pilot: 'on' }])(
+    '试点 $pilot 时，客户与产品仍请求原来的同源路径，销售产品不带 pageSize',
+    async ({ pilot }) => {
+      if (pilot === 'on') window.localStorage.setItem('erp.javaPilot', 'on');
+      const { calls } = recordCalls({
+        '/api/SalesOrder': () => jsonResponse({ data: [{ id: 'so-1', orderNumber: 'SO-SYN-0001' }] }),
+        '/api/Customer?pageSize=200': () =>
+          jsonResponse({ data: { items: [{ id: 'c-1', customerName: '合成客户甲' }] } }),
+        '/api/Product': () => jsonResponse({ data: { items: products } }),
+      });
+
+      const result = await fetchSalesOverview();
+      const urls = calls.map((call) => call.url);
+
+      expect(result.ordersFromJavaPilot).toBe(pilot === 'on');
+      expect(result.customers).toHaveLength(1);
+      expect(result.products).toHaveLength(2);
+      expect(urls.sort()).toEqual(['/api/Customer?pageSize=200', '/api/Product', '/api/SalesOrder']);
+      expect(urls.filter((url) => url.includes('/Product'))).toEqual(['/api/Product']);
+      expect(urls.some((url) => url.includes('://'))).toBe(false);
+      expect(new Set(urls.map((url) => new URL(url, 'http://app.local').host))).toEqual(new Set(['app.local']));
+    },
+  );
 
   it('三个只读资源任一失败即整体失败，不返回半截数据', async () => {
     recordCalls({

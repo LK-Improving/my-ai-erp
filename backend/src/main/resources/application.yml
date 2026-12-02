@@ -2,9 +2,43 @@
 spring:
   application:
     name: ainativeerp-backend
+  flyway:
+    enabled: false
   sql:
     init:
       mode: never
+
+# AI 模型接入配置，沿用父仓库 .NET 同名环境变量，默认值与同仓库 appsettings.json 的 Chat/Ollama/Qdrant 一致。
+# Embedding 在 .NET appsettings.json 里没有独立节，默认值取 .NET 代码与 Compose 的编译期缺省（Ollama/768）。
+# 缺 API key 不阻止启动；非法 provider 由 AiProperties 在启动时拒绝。
+erp:
+  chat:
+    # 仅开发用：未认证请求回退 demo-user/demo-tenant。默认关闭，聊天接口要求 JWT。
+    allow-anonymous-dev: ${CHAT_ALLOW_ANONYMOUS_DEV:false}
+  ai:
+    chat:
+      provider: ${CHAT_PROVIDER:DeepSeek}
+      endpoint: ${CHAT_ENDPOINT:https://api.deepseek.com/chat/completions}
+      api-key: ${DEEPSEEK_API_KEY:}
+      model: ${CHAT_MODEL:deepseek-chat}
+      timeout-seconds: 60
+      temperature: 0.7
+      max-tokens: 2000
+    embedding:
+      provider: ${EMBEDDING_PROVIDER:Ollama}
+      endpoint: ${EMBEDDING_ENDPOINT:http://localhost:11434/api/embeddings}
+      api-key: ${EMBEDDING_API_KEY:}
+      model: ${EMBEDDING_MODEL:nomic-embed-text}
+      batch-size: ${EMBEDDING_BATCH_SIZE:32}
+      dimensions: ${EMBEDDING_DIMENSIONS:768}
+    ollama:
+      endpoint: ${OLLAMA_ENDPOINT:http://localhost:11434}
+      model: ${OLLAMA_MODEL:nomic-embed-text}
+    qdrant:
+      endpoint: ${QDRANT_ENDPOINT:http://localhost:6333}
+      grpc-endpoint: ${QDRANT_GRPC_ENDPOINT:http://localhost:6334}
+      collection-name: ${QDRANT_COLLECTION_NAME:erp_intent_knowledge}
+      knowledge-collection: ${ERP_KNOWLEDGE_COLLECTION:}
 
 ---
 spring:
@@ -19,6 +53,8 @@ spring:
     hikari:
       initialization-fail-timeout: -1
       minimum-idle: 0
+  flyway:
+    enabled: false
   sql:
     init:
       mode: never
@@ -34,3 +70,36 @@ erp:
     jwt-issuer: ${ERP_SALES_PILOT_JWT_ISSUER}
     jwt-audience: ${ERP_SALES_PILOT_JWT_AUDIENCE}
     allowed-identities: ${ERP_SALES_PILOT_ALLOWED_IDENTITIES}
+
+---
+# master-data-pilot 不单独提供密钥。启动时要同时带上 postgres 与 sales-pilot。
+spring:
+  config:
+    activate:
+      on-profile: master-data-pilot
+
+---
+# 与 sqlserver 互斥。Flyway 维护 schema erp，销售和主数据只读也只在这个 profile 下注册。
+spring:
+  config:
+    activate:
+      on-profile: postgres
+  datasource:
+    url: ${ERP_POSTGRES_URL}
+    username: ${ERP_POSTGRES_USERNAME}
+    password: ${ERP_POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      schema: erp
+      initialization-fail-timeout: 10000
+      minimum-idle: 0
+  flyway:
+    enabled: true
+    schemas: erp
+    default-schema: erp
+    create-schemas: true
+    fail-on-missing-locations: true
+    locations: classpath:db/migration
+  sql:
+    init:
+      mode: never
