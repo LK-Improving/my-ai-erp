@@ -48,30 +48,41 @@ export default function SiderBar() {
       onCollapse={setCollapsed}
       width={222}
       collapsedWidth={72}
-      theme="light"
+      theme="dark"
       className={styles.sider}
     >
       <div className={styles.brand}>
-        <svg
-          className={styles.brandIcon}
-          width="26"
-          height="26"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          focusable="false"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.65"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M3 7 12 3l9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4" />
-        </svg>
+        <span className={styles.brandIconWrap} aria-hidden="true">
+          <svg
+            className={styles.brandIcon}
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            focusable="false"
+            fill="none"
+          >
+            <defs>
+              <linearGradient id="siderLogoGrad" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#38bdf8" />
+                <stop offset="55%" stopColor="#60a5fa" />
+                <stop offset="100%" stopColor="#818cf8" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M3 7 12 3l9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4"
+              stroke="url(#siderLogoGrad)"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
         {!collapsed && <Title level={5} className={styles.brandTitle}>AiNativeERP</Title>}
       </div>
       {!collapsed && <div className={styles.section}>业务入口</div>}
       <Menu
-        theme="light"
+        theme="dark"
         mode="inline"
         className={styles.menu}
         selectedKeys={selectedKey ? [selectedKey] : []}

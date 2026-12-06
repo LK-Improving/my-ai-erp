@@ -179,6 +179,20 @@ describe('销售域服务', () => {
     ]);
   });
 
+  it('取消订单使用带 Bearer 的单次 POST，并保留服务端拒绝原因', async () => {
+    const { calls } = recordCalls({
+      '/api/SalesOrder/so%2F1/cancel': () => jsonResponse({ success: false, message: '历史预留请人工核对' }, 409),
+    });
+
+    await expect(runSalesOrderAction('so/1', 'cancel')).rejects.toMatchObject({
+      status: 409,
+      message: '历史预留请人工核对',
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].init.method).toBe('POST');
+    expect((calls[0].init.headers as Record<string, string>).Authorization).toBe('Bearer synthetic-bearer-token-not-real');
+  });
+
   it('写请求失败只失败一次，不自动重试', async () => {
     const { calls } = recordCalls({
       '/api/SalesOrder/so-1/approve': () => jsonResponse({ message: '当前用户无审批权限' }, 403),

@@ -1,17 +1,34 @@
-/* 浮动侧栏：白底、冷灰分区、克制蓝；去掉渐变头与装饰性投影。 */
-.launcher {
+/* 浮动侧栏触发球：外层固定定位脱离布局流，避免撑宽页面或导致气泡错位 */
+.launcherWrap {
   position: fixed;
   bottom: 24px;
   right: 24px;
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
-  padding: 0;
   z-index: 1000;
-  border-radius: 6px;
+  line-height: 0;
+}
+
+.launcher {
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  padding: 0;
+  border-radius: 50% !important;
+  border: 1px solid rgba(147, 197, 253, 0.32) !important;
+  background: linear-gradient(145deg, #1d2b4f 0%, #0f172a 100%) !important;
+  box-shadow:
+    0 10px 26px rgba(15, 23, 42, 0.34),
+    0 0 18px rgba(59, 130, 246, 0.25) !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+
+  &:hover {
+    transform: translateY(-2px) scale(1.03);
+    box-shadow:
+      0 14px 30px rgba(15, 23, 42, 0.42),
+      0 0 24px rgba(56, 189, 248, 0.38) !important;
+  }
 }
 
 .launcherIcon {

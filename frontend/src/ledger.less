@@ -18,8 +18,20 @@
   --erp-font: 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif;
 }
 
-body {
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
   margin: 0;
+}
+
+body {
   color: var(--erp-ink);
   background: var(--erp-paper);
   font: 14px/1.55 var(--erp-font);

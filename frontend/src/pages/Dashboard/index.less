@@ -1,8 +1,8 @@
-// 工作台视觉：取自《经营台账》原型——白底、冷灰细线、克制蓝，主指标一条紧凑摘要，次级指标降权。
-@line: var(--erp-line);
-@ink: var(--erp-ink);
-@muted: var(--erp-muted);
+@line: #e6edf5;
+@ink: #0f172a;
+@muted: #64748b;
 @mono: Consolas, 'SFMono-Regular', 'Cascadia Mono', monospace;
+@cardShadow: 0 4px 18px rgba(15, 23, 42, 0.045);
 
 .root {
   display: flex;
@@ -12,7 +12,8 @@
   color: @ink;
 }
 
-// 顶部：数据日期与刷新，压缩为一行，与新原型标题右侧的期间条目同高。
+/* ================= 顶部工具条 ================= */
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -27,10 +28,16 @@
   align-items: center;
   gap: 8px;
   min-height: 34px;
-  padding: 5px 10px;
+  padding: 5px 12px;
   border: 1px solid @line;
-  border-radius: 6px;
-  background: var(--erp-subtle);
+  border-radius: 9px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+}
+
+.periodIcon {
+  color: #64748b;
+  font-size: 13px;
 }
 
 .periodLabel {
@@ -47,50 +54,83 @@
 }
 
 .note {
-  color: @muted;
+  color: #94a3b8;
   font-size: 12px;
 }
 
-// 四项主要指标：一条细线上下夹住的紧凑摘要，列间细线分隔，不做卡片阴影与彩色等权。
+.refreshBtn {
+  border-radius: 9px !important;
+  border-color: #dce5f0 !important;
+  color: #334155 !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+
+  &:hover {
+    border-color: #93c5fd !important;
+    color: #2563eb !important;
+  }
+}
+
+/* ================= 四张顶部 KPI 卡片 ================= */
+
 .summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
   margin: 0;
-  padding: 12px 0;
-  border-block: 1px solid @line;
 }
 
 .metricPending {
   grid-column: 1 / -1;
   margin: 0;
-  padding: 8px 18px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid @line;
   color: @muted;
   font-size: 13px;
 }
 
 .summaryItem {
   min-width: 0;
-  padding: 0 18px;
-  border-right: 1px solid @line;
+  padding: 18px 20px 16px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: @cardShadow;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 
-  &:last-child {
-    border-right: 0;
+  &:hover {
+    transform: translateY(-1px);
+    border-color: #cbd5e1;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
   }
 }
 
 .summaryTitle {
-  margin: 0 0 2px;
-  color: @muted;
+  margin: 0 0 8px;
+  color: #475569;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
 }
 
+.summaryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
 .summaryValue {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
+  align-items: center;
+  gap: 6px 8px;
   min-width: 0;
 
   // Statistic 只作为取数载体：标题改用本层 .summaryTitle，避免重复。
@@ -101,51 +141,85 @@
   :global(.ant-statistic-content) {
     color: @ink;
     font-family: @mono;
-    font-size: clamp(21px, 2.2vw, 30px);
-    font-weight: 600;
-    line-height: 1.3;
-    letter-spacing: -0.03em;
+    font-size: clamp(20px, 2vw, 27px);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.025em;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
 
   :global(.ant-statistic-content-suffix) {
-    margin-inline-start: 5px;
-    color: @muted;
+    margin-inline-start: 4px;
+    color: #475569;
     font-family: var(--erp-font);
     font-size: 13px;
-    font-weight: 400;
+    font-weight: 500;
     letter-spacing: 0;
   }
 }
 
-.growth {
+.growthUp,
+.growthDown {
   flex: none;
-  padding: 1px 6px;
-  border: 1px solid @line;
-  border-radius: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
   font-family: @mono;
   font-size: 12px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.growthUp {
+  background: #e6f7ef;
+}
+
+.growthDown {
+  background: #fef2f2;
+}
+
+.stockDotOk,
+.stockDotWarn {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.stockDotOk {
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.16);
+}
+
+.stockDotWarn {
+  background: #f97316;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.18);
+}
+
+.sparkline {
+  width: 78px;
+  height: 28px;
+  flex-shrink: 0;
 }
 
 .summaryNote {
   display: block;
-  margin-top: 2px;
-  color: @muted;
+  margin-top: 8px;
+  color: #64748b;
   font-size: 12px;
 }
 
-// 其余真实指标（活跃客户 / 生产订单 / 净利润 / 库存总价值 / 完工率）：
-// 旧版渲染顺序不变，视觉上收成摘要下方一条低对比小字横条，降为次级层次。
+/* ================= 次级经营指标条 ================= */
+
 .secondary {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 22px;
-  align-items: baseline;
-  margin-top: -4px;
-  padding: 2px 0 6px;
-  border-bottom: 1px solid @line;
+  gap: 8px 24px;
+  align-items: center;
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid @line;
 
   :global(.ant-statistic) {
     display: flex;
@@ -162,7 +236,7 @@
   }
 
   :global(.ant-statistic-content) {
-    color: var(--erp-muted);
+    color: #334155;
     font-family: @mono;
     font-size: 13px;
     font-weight: 600;
@@ -184,7 +258,8 @@
   min-width: 0;
 }
 
-// 主体：AI 洞察占主列，三个业务概览在右侧窄列，高度收敛。
+/* ================= 主体两栏布局 ================= */
+
 .board {
   display: grid;
   grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr);
@@ -192,11 +267,20 @@
   align-items: start;
 }
 
+.mainColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
 .card {
   min-width: 0;
-  border: 1px solid @line;
-  border-radius: 7px;
-  background: var(--erp-paper);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: @cardShadow;
+  overflow: hidden;
 }
 
 .cardHead {
@@ -205,8 +289,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 10px;
-  padding: 11px 14px;
-  border-bottom: 1px solid @line;
+  padding: 13px 18px;
+  border-bottom: 1px solid #f1f5f9;
 }
 
 .cardTitle {
@@ -216,13 +300,39 @@
   margin: 0;
   color: @ink;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.4;
 }
 
 .cardTitleIcon {
-  color: var(--erp-brand);
-  font-size: 14px;
+  color: #4f46e5;
+  font-size: 15px;
+}
+
+/* ================= AI 智能洞察卡片 ================= */
+
+.insight {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow:
+    0 6px 24px rgba(59, 130, 246, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  overflow: hidden;
+}
+
+.insightHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  padding: 12px 18px;
+  background: linear-gradient(90deg, #ddeaff 0%, #d8f4f2 52%, #e8e2ff 100%);
+  border-bottom: 1px solid rgba(147, 197, 253, 0.35);
 }
 
 .headActions {
@@ -232,22 +342,62 @@
 }
 
 .analysisBtn {
-  font-size: 12px;
+  font-size: 12px !important;
+  border-radius: 8px !important;
+  border-color: rgba(255, 255, 255, 0.85) !important;
+  background: rgba(255, 255, 255, 0.78) !important;
+  color: #334155 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+
+  &:hover:not(:disabled) {
+    background: #ffffff !important;
+    border-color: #93c5fd !important;
+    color: #2563eb !important;
+  }
 }
 
-.insight {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  border: 1px solid @line;
-  border-radius: 7px;
-  background: var(--erp-paper);
+.analysisBtnActive {
+  background: #ffffff !important;
+  border-color: #60a5fa !important;
+  color: #1d4ed8 !important;
+  font-weight: 600;
 }
 
 .insightBody {
-  min-height: 96px;
-  padding: 14px;
+  min-height: 112px;
+  padding: 16px 18px;
   overflow-wrap: anywhere;
+  background: linear-gradient(180deg, rgba(248, 250, 255, 0.65) 0%, #ffffff 100%);
+}
+
+.insightPreview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.insightBullet {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #1e293b;
+}
+
+.bulletBadgeInfo {
+  color: #2563eb;
+  font-size: 13px;
+  line-height: 1.6;
+  flex-shrink: 0;
+}
+
+.bulletBadgeWarn {
+  color: #dc2626;
+  font-size: 12px;
+  line-height: 1.75;
+  flex-shrink: 0;
 }
 
 .insightHint {
@@ -262,31 +412,132 @@
 .insightFooter {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
   align-items: center;
-  padding: 10px 14px;
-  border-top: 1px solid @line;
+  padding: 12px 18px 14px;
+  border-top: 1px solid #f1f5f9;
+  background: #ffffff;
 }
+
+.aiPrimaryBtn {
+  border: none !important;
+  border-radius: 9px !important;
+  background: linear-gradient(90deg, #2563eb 0%, #4f46e5 100%) !important;
+  box-shadow: 0 6px 16px -4px rgba(59, 130, 246, 0.48) !important;
+  font-weight: 500 !important;
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+}
+
+/* ================= 销售与库存趋势图 ================= */
+
+.trendLegend {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: @muted;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendDotBlue,
+.legendDotViolet {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.legendDotBlue {
+  background: #5ea7d8;
+}
+
+.legendDotViolet {
+  background: #8b82d6;
+}
+
+.trendBody {
+  padding: 14px 18px 18px;
+}
+
+.trendChartWrap {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+  height: 196px;
+}
+
+.trendYAxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-block: 4px;
+  font-family: @mono;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.trendSvgBox {
+  min-width: 0;
+  height: 100%;
+}
+
+.trendSvg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ================= 右侧业务概览卡片 ================= */
 
 .overviews {
   display: grid;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
+}
+
+.syncPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #e8f3ff;
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.syncDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+  display: inline-block;
 }
 
 .dataList {
   display: grid;
   gap: 0;
   margin: 0;
-  padding: 4px 14px 8px;
+  padding: 6px 18px 12px;
 
   > div {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: 10px;
-    padding: 5px 0;
-    border-bottom: 1px dashed @line;
+    padding: 8px 0;
+    border-bottom: 1px dashed #eef2f7;
 
     &:last-child {
       border-bottom: 0;
@@ -295,19 +546,79 @@
 
   dt {
     color: @muted;
-    font-size: 12px;
+    font-size: 13px;
     white-space: nowrap;
   }
 
   dd {
     margin: 0;
     color: @ink;
-    font-size: 13px;
+    font-size: 13.5px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
     text-align: right;
   }
+}
+
+.financeList {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 8px 18px 14px;
+
+  dt {
+    color: @muted;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  dd {
+    margin: 0;
+    color: @ink;
+    font-size: 13.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    text-align: right;
+  }
+}
+
+.financeRow {
+  display: grid;
+  grid-template-columns: 64px minmax(48px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px dashed #eef2f7;
+}
+
+.financePlainRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px dashed #eef2f7;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.barTrack {
+  height: 7px;
+  border-radius: 999px;
+  background: #edf2f7;
+  overflow: hidden;
+}
+
+.barFill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5eb4d8 0%, #7d79d6 100%);
+  transition: width 0.35s ease;
 }
 
 .dataMono {
@@ -331,9 +642,11 @@
   display: none;
 }
 
-@media (max-width: 1130px) {
-  .summaryItem {
-    padding-inline: 13px;
+/* ================= 响应式适配 ================= */
+
+@media (max-width: 1200px) {
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .board {
@@ -341,49 +654,24 @@
   }
 
   .overviews {
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   }
 }
 
-@media (max-width: 880px) {
-  .summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .summaryItem {
-    padding: 10px 12px;
-
-    &:nth-child(2n) {
-      border-right: 0;
-    }
-
-    &:nth-child(-n + 2) {
-      border-bottom: 1px solid @line;
-      padding-bottom: 12px;
-    }
-
-    &:nth-child(n + 3) {
-      padding-top: 12px;
-    }
-  }
-}
-
-@media (max-width: 560px) {
+@media (max-width: 600px) {
   .summary {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .summaryItem {
-    border-right: 0;
-    border-bottom: 1px solid @line;
-    padding: 10px 12px;
-
-    &:last-child {
-      border-bottom: 0;
-    }
   }
 
   .overviews {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .financeRow {
+    grid-template-columns: auto 1fr;
+
+    .barTrack {
+      display: none;
+    }
   }
 }

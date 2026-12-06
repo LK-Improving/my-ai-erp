@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readToken, writeSession } from '../../session/storage';
 import SalesPage from './index';
@@ -223,6 +223,115 @@ describe('销售管理页', () => {
     const writes = calls.filter((call) => String(call.init.method) === 'POST');
     expect(writes).toHaveLength(3);
   }, 20000);
+
+  it('仅管理员可取消草稿、待审批和已审批订单', async () => {
+    writeSession('token', { role: 'admin' });
+    installRoutes({
+      '/api/SalesOrder': () => jsonResponse({ data: ['Draft', 'PendingApproval', 'Approved', 'Cancelled', 'Processing', 'Rejected'].map((status, index) => ({
+        id: `order-${index}`, orderNumber: `ORDER-${index}`, status,
+      })) }),
+    });
+    const { unmount } = render(<SalesPage />);
+    await waitForRow('ORDER-5');
+    for (let index = 0; index < 6; index++) {
+      const row = screen.getByText(`ORDER-${index}`).closest('tr') as HTMLElement;
+      expect(Boolean(within(row).queryByRole('button', { name: '取消订单' }))).toBe(index < 3);
+    }
+    unmount();
+    writeSession('token', { role: 'sales' });
+    render(<SalesPage />);
+    await waitForRow('ORDER-0');
+    expect(screen.queryByRole('button', { name: '取消订单' })).not.toBeInTheDocument();
+  }, 15000);
+
+  it('确认取消后发送请求并刷新，放弃确认不发送请求', async () => {
+    writeSession('token', { role: 'admin' });
+    let cancelled = false;
+    const { calls } = installRoutes({
+      '/api/SalesOrder': () => jsonResponse({ data: [{ ...orders[0], status: cancelled ? 'Cancelled' : 'Draft' }] }),
+      'POST /api/SalesOrder/so-1/cancel': () => { cancelled = true; return jsonResponse({ success: true }); },
+    });
+    render(<SalesPage />);
+    await waitForRow('SO-SYN-0001');
+    fireEvent.click(screen.getByRole('button', { name: '取消订单' }));
+    expect(await screen.findByText('取消后订单将无法继续处理。缺货时生成或复用的生产草稿不会自动取消，请人工核对。')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /返\s*回/ }));
+    expect(calls.filter((call) => call.init.method === 'POST')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: '取消订单' }));
+    fireEvent.click(await screen.findByRole('button', { name: '确认取消' }));
+    await waitFor(() => expect(screen.getByText('已取消')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: '取消订单' })).not.toBeInTheDocument();
+    expect(calls.filter((call) => call.url === '/api/SalesOrder/so-1/cancel')).toHaveLength(1);
+    expect(calls.filter((call) => call.url === '/api/SalesOrder' && call.init.method !== 'POST')).toHaveLength(2);
+  }, 40000);
+
+  it('取消已展开订单后更新履约详情，收起再展开不显示旧缓存', async () => {
+    writeSession('token', { role: 'admin' });
+    let cancelled = false;
+    const { calls } = installRoutes({
+      '/api/SalesOrder': () => jsonResponse({ data: [{ ...orders[0], status: cancelled ? 'Cancelled' : 'Approved' }] }),
+      '/api/SalesOrder/so-1/fulfillment': () => jsonResponse({ data: { orderId: 'so-1', fulfillmentStage: cancelled ? '取消后履约' : '取消前履约', steps: [] } }),
+      'POST /api/SalesOrder/so-1/cancel': () => { cancelled = true; return jsonResponse({ success: true }); },
+    });
+    render(<SalesPage />);
+    await waitForRow('SO-SYN-0001');
+    const expand = () => document.querySelector('.ant-table-row-expand-icon') as HTMLElement;
+    fireEvent.click(expand());
+    await screen.findByText(/取消前履约/);
+    fireEvent.click(screen.getByRole('button', { name: '取消订单' }));
+    fireEvent.click(await screen.findByRole('button', { name: '确认取消' }));
+    await screen.findByText(/取消后履约/);
+    expect(screen.queryByText(/取消前履约/)).not.toBeInTheDocument();
+    fireEvent.click(expand());
+    fireEvent.click(expand());
+    expect(screen.getByText(/取消后履约/)).toBeInTheDocument();
+    expect(calls.filter((call) => call.url === '/api/SalesOrder/so-1/fulfillment')).toHaveLength(2);
+  }, 15000);
+
+  it('收起后取消订单时忽略迟到的旧履约响应', async () => {
+    writeSession('token', { role: 'admin' });
+    let cancelled = false;
+    let resolveOld!: (response: Response) => void;
+    const oldResponse = new Promise<Response>((resolve) => { resolveOld = resolve; });
+    const { calls } = installRoutes({
+      '/api/SalesOrder': () => jsonResponse({ data: [{ ...orders[0], status: cancelled ? 'Cancelled' : 'Approved' }] }),
+      '/api/SalesOrder/so-1/fulfillment': () => cancelled
+        ? jsonResponse({ data: { orderId: 'so-1', fulfillmentStage: '取消后履约', steps: [] } })
+        : oldResponse,
+      'POST /api/SalesOrder/so-1/cancel': () => { cancelled = true; return jsonResponse({ success: true }); },
+    });
+    render(<SalesPage />);
+    await waitForRow('SO-SYN-0001');
+    const expand = () => document.querySelector('.ant-table-row-expand-icon') as HTMLElement;
+    fireEvent.click(expand());
+    fireEvent.click(expand());
+    fireEvent.click(screen.getByRole('button', { name: '取消订单' }));
+    fireEvent.click(await screen.findByRole('button', { name: '确认取消' }));
+    await waitFor(() => expect(calls.filter((call) => call.url === '/api/SalesOrder/so-1/fulfillment')).toHaveLength(2));
+    await screen.findByText('已取消');
+    await act(async () => {
+      resolveOld(jsonResponse({ data: { orderId: 'so-1', fulfillmentStage: '取消前履约', steps: [] } }));
+      await oldResponse;
+    });
+    fireEvent.click(expand());
+    await screen.findByText(/取消后履约/);
+    expect(screen.queryByText(/取消前履约/)).not.toBeInTheDocument();
+  }, 15000);
+
+  it('取消被后端拒绝时展示人工核对提示且不刷新或重试', async () => {
+    writeSession('token', { role: 'admin' });
+    const { calls } = installRoutes({
+      'POST /api/SalesOrder/so-1/cancel': () => jsonResponse({ message: '历史预留请人工核对' }, 409),
+    });
+    render(<SalesPage />);
+    await waitForRow('SO-SYN-0001');
+    const row = screen.getByText('SO-SYN-0001').closest('tr') as HTMLElement;
+    fireEvent.click(within(row).getByRole('button', { name: '取消订单' }));
+    fireEvent.click(await screen.findByRole('button', { name: '确认取消' }));
+    await waitFor(() => expect(screen.getByText(/取消订单失败: 历史预留请人工核对/)).toBeInTheDocument());
+    expect(calls.filter((call) => call.url === '/api/SalesOrder/so-1/cancel')).toHaveLength(1);
+    expect(calls.filter((call) => call.url === '/api/SalesOrder')).toHaveLength(1);
+  }, 15000);
 
   it('审批失败给出服务端文案且不重试（保留原审批授权判断）', async () => {
     const { calls } = installRoutes({

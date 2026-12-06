@@ -20,6 +20,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Popconfirm,
   Row,
   Select,
   Space,
@@ -92,6 +93,7 @@ function salesStatusClass(status: string): string {
 const ACTION_LABEL: Record<SalesOrderAction, string> = {
   submit: '提交审批',
   approve: '审批通过',
+  cancel: '取消订单',
   'confirm-fulfillment': '启动履约',
 };
 
@@ -155,6 +157,8 @@ export default function SalesPage() {
   const [loadNotice, setLoadNotice] = useState<'forbidden' | 'missing' | ''>('');
   /** 403/401 已是终态：再展开同一行不再发请求。 */
   const terminalFulfillment = useRef<Set<string>>(new Set());
+  const requestedFulfillment = useRef<Set<string>>(new Set());
+  const fulfillmentVersion = useRef<Record<string, number>>({});
   const abortRef = useRef<AbortController | null>(null);
   const loadedOnce = useRef(false);
 
@@ -185,15 +189,32 @@ export default function SalesPage() {
 
   /**
    * 展开行按需读取履约详情：只在展开时请求一次，失败记在本行，不阻断列表。
-   * 已成功的行不重复请求；重复展开只在出错后重试。
+   * 已成功的行不重复请求；取消成功后强制刷新，并忽略较早请求的响应。
    */
-  async function loadFulfillment(orderId: string, expanded: boolean) {
-    if (!expanded || fulfillments[orderId] || terminalFulfillment.current.has(orderId)) return;
+  async function loadFulfillment(orderId: string, expanded: boolean, refresh = false) {
+    if (!expanded || (!refresh && fulfillments[orderId]) || terminalFulfillment.current.has(orderId)) return;
+    requestedFulfillment.current.add(orderId);
+    const version = (fulfillmentVersion.current[orderId] ?? 0) + 1;
+    fulfillmentVersion.current[orderId] = version;
+    if (refresh) {
+      setFulfillments((current) => {
+        const next = { ...current };
+        delete next[orderId];
+        return next;
+      });
+      setFulfillmentNotice((current) => {
+        const next = { ...current };
+        delete next[orderId];
+        return next;
+      });
+      setFulfillmentErrors((current) => ({ ...current, [orderId]: '' }));
+    }
     if (fulfillmentErrors[orderId] === undefined) {
       setFulfillmentErrors((current) => ({ ...current, [orderId]: '' }));
     }
     try {
       const detail = await fetchSalesOrderFulfillment(orderId);
+      if (fulfillmentVersion.current[orderId] !== version) return;
       setFulfillments((current) => ({ ...current, [orderId]: detail }));
       setFulfillmentErrors((current) => ({ ...current, [orderId]: '' }));
       setFulfillmentNotice((current) => {
@@ -203,6 +224,7 @@ export default function SalesPage() {
         return next;
       });
     } catch (error) {
+      if (fulfillmentVersion.current[orderId] !== version) return;
       const status = error instanceof ApiError ? error.status : 0;
       if (status === 403 || status === 401) terminalFulfillment.current.add(orderId);
       setFulfillments((current) => {
@@ -260,6 +282,9 @@ export default function SalesPage() {
     setActionKey(key);
     try {
       await runSalesOrderAction(order.id, action);
+      if (action === 'cancel' && requestedFulfillment.current.has(order.id)) {
+        void loadFulfillment(order.id, true, true);
+      }
       message.success(ACTION_LABEL[action] + '成功');
       await loadOrders();
     } catch (error) {
@@ -353,6 +378,20 @@ export default function SalesPage() {
                 审批
               </Button>
             )}
+            {readUser().role?.toLowerCase() === 'admin' &&
+              ['Draft', 'PendingApproval', 'Approved'].includes(String(order.status)) && (
+                <Popconfirm
+                  title="确认取消销售订单？"
+                  description="取消后订单将无法继续处理。缺货时生成或复用的生产草稿不会自动取消，请人工核对。"
+                  okText="确认取消"
+                  cancelText="返回"
+                  onConfirm={() => handleAction(order, 'cancel')}
+                >
+                  <Button size="small" danger loading={actionKey === order.id + ':cancel'}>
+                    取消订单
+                  </Button>
+                </Popconfirm>
+              )}
             {visible.fulfill && (
               <Button
                 size="small"

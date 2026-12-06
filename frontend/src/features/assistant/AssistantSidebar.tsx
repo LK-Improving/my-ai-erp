@@ -189,8 +189,8 @@ export default function AssistantSidebar() {
   return (
     <>
       {!open ? (
-        <Tooltip title="AI 助手" placement="left">
-          <Badge dot={messages.length > 0} offset={[-4, 4]}>
+        <div className={styles.launcherWrap}>
+          <Badge dot={messages.length > 0} offset={[-6, 6]}>
             <Button
               type="primary"
               aria-label="打开 AI 助手"
@@ -201,7 +201,7 @@ export default function AssistantSidebar() {
               <AssistantIcon className={styles.launcherIcon} size={26} />
             </Button>
           </Badge>
-        </Tooltip>
+        </div>
       ) : null}
 
       {open ? (

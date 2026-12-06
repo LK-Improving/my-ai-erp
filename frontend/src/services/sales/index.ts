@@ -77,7 +77,7 @@ export type SalesOrderInput = {
   items: SalesOrderDraftItem[];
 };
 
-export type SalesOrderAction = 'submit' | 'approve' | 'confirm-fulfillment';
+export type SalesOrderAction = 'submit' | 'approve' | 'cancel' | 'confirm-fulfillment';
 
 export type SalesAnalysisInput = {
   salesAmount: number;

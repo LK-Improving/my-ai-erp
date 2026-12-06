@@ -27,7 +27,7 @@ describe('登录页', () => {
 
     fireEvent.change(screen.getByPlaceholderText('用户名'), { target: { value: 'admin' } });
     fireEvent.change(screen.getByPlaceholderText('密码'), { target: { value: 'admin123' } });
-    fireEvent.click(screen.getByRole('button', { name: /^登\s*录$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^登\s*录\s*系\s*统$/ }));
 
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/dashboard', { replace: true }));
     expect(window.localStorage.getItem('token')).toBe('jwt-9');
@@ -39,7 +39,7 @@ describe('登录页', () => {
 
     fireEvent.change(screen.getByPlaceholderText('用户名'), { target: { value: 'admin' } });
     fireEvent.change(screen.getByPlaceholderText('密码'), { target: { value: 'bad' } });
-    fireEvent.click(screen.getByRole('button', { name: /^登\s*录$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^登\s*录\s*系\s*统$/ }));
 
     await waitFor(() => expect(screen.getByText('用户名或密码错误')).toBeInTheDocument());
     expect(navigate).not.toHaveBeenCalled();
@@ -50,8 +50,17 @@ describe('登录页', () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     render(<LoginPage />);
-    fireEvent.click(screen.getByRole('button', { name: /^登\s*录$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^登\s*录\s*系\s*统$/ }));
     await waitFor(() => expect(screen.getAllByText('请输入用户名').length).toBeGreaterThan(0));
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('渲染暗亮分栏视觉与辅助入口', () => {
+    render(<LoginPage />);
+    expect(screen.getByText('欢迎回来')).toBeInTheDocument();
+    expect(screen.getByText('AI Copilot')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '飞书' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '钉钉' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '忘记密码?' })).toBeInTheDocument();
   });
 });
