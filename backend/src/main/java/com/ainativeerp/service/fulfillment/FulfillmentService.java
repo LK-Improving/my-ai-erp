@@ -74,7 +74,11 @@ public class FulfillmentService {
                 result.actions.add("订单已确认，未重复预留库存");
                 return result;
             }
+            if (!"NONE".equals(order.path("reservationState").asText())) {
+                throw new IllegalStateException("订单预留状态异常，请人工核对");
+            }
             List<Shortage> shortages = shortages(orderId, tenantId);
+            boolean reserved = false;
             if (!shortages.isEmpty()) {
                 for (Shortage shortage : shortages) {
                     String existing = fulfillment.findDraftProduction(shortage.productId());
@@ -91,9 +95,10 @@ public class FulfillmentService {
                             + shortage.shortage() + ")");
                 }
             } else {
-                reserve(orderId, tenantId);
+                reserved = reserve(orderId, tenantId);
                 result.actions.add("库存已预留");
             }
+            fulfillment.markReservation(orderId, tenantId, reserved ? "RESERVED" : "NONE");
             if (fulfillment.approveOrder(orderId, tenantId, LocalDateTime.now(ZoneOffset.UTC)) == 0) {
                 throw new IllegalStateException("订单状态已变化，未重复预留");
             }
@@ -109,8 +114,8 @@ public class FulfillmentService {
         return result;
     }
 
-    private void reserve(String orderId, String tenantId) {
-        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+    private boolean reserve(String orderId, String tenantId) {
+        List<Reservation> reservations = new ArrayList<>();
         for (JsonNode item : array(fulfillment.findItems(orderId))) {
             String productId = item.path("productId").asText();
             int quantity = item.path("quantity").asInt();
@@ -118,13 +123,24 @@ public class FulfillmentService {
             if (balance == null || balance.path("matchingBalances").asInt() > 1 || !balance.hasNonNull("id")) {
                 throw new IllegalStateException("产品库存存在多条可见余额，请先确认仓库及共享库存口径");
             }
-            if (fulfillment.reserve(balance.path("id").asText(), quantity, now) != 1) {
+            if (quantity <= 0) {
+                throw new IllegalStateException("订单数量无效，请人工核对");
+            }
+            reservations.add(new Reservation(UUID.fromString(balance.path("id").asText()).toString(), quantity));
+        }
+        // PostgreSQL UUID order matches the canonical UUID string order used here and by cancellation.
+        reservations.sort(java.util.Comparator.comparing(Reservation::balanceId));
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        for (Reservation reservation : reservations) {
+            if (fulfillment.reserve(reservation.balanceId(), reservation.quantity(), now) != 1) {
                 throw new IllegalStateException("可用库存不足，无法预留");
             }
+            fulfillment.recordReservation(tenantId, orderId, reservation.balanceId(), reservation.quantity());
         }
+        return !reservations.isEmpty();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public ObjectNode status(String username, String tenantId, String orderId) {
         authorize(username, tenantId);
         JsonNode order = object(fulfillment.findOrder(orderId, tenantId));
@@ -321,6 +337,9 @@ public class FulfillmentService {
         public List<String> errors() {
             return errors;
         }
+    }
+
+    private record Reservation(String balanceId, int quantity) {
     }
 
     private record Shortage(String productId, String productName, int shortage) {

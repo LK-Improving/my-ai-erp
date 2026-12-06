@@ -2,6 +2,10 @@
 spring:
   application:
     name: ainativeerp-backend
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
   flyway:
     enabled: false
   sql:

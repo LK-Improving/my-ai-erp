@@ -204,6 +204,58 @@ public class SalesOrderService {
         return body;
     }
 
+    @Transactional
+    public JsonNode cancel(String username, String tenantId, String orderId) {
+        String tenant = authorize(username, tenantId).toString();
+        String id = orderId(orderId).toString();
+        String row = orders.lockForCancel(tenant, id);
+        if (row == null) {
+            throw new SalesOrderFailures.Unavailable(UUID.fromString(id));
+        }
+        try {
+            JsonNode order = JSON.readTree(row);
+            int status = order.path("status").asInt(-1);
+            if (status != 7) {
+                if (status < 0 || status > 2) {
+                    throw new SalesOrderFailures.Conflict("订单状态不允许取消");
+                }
+                String marker = order.path("reservationState").asText("");
+                if (!"NONE".equals(marker) && !"RESERVED".equals(marker)) {
+                    throw new SalesOrderFailures.Conflict("历史订单预留情况未知，请人工核对");
+                }
+                JsonNode reservations = JSON.readTree(orders.reservations(tenant, id));
+                if (!reservations.isArray() || ("RESERVED".equals(marker) && reservations.isEmpty())
+                        || (!"RESERVED".equals(marker) && !reservations.isEmpty())) {
+                    throw new SalesOrderFailures.Conflict("订单预留记录异常，请人工核对");
+                }
+                LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+                for (JsonNode reservation : reservations) {
+                    if (orders.release(tenant, reservation.path("balanceId").asText(),
+                            reservation.path("quantity").asInt(), now) != 1) {
+                        throw new SalesOrderFailures.Conflict("库存预留余额异常，请人工核对");
+                    }
+                }
+                orders.deleteReservations(tenant, id);
+                if (orders.cancelOrder(tenant, id, username, now) != 1) {
+                    throw new SalesOrderFailures.Conflict("订单状态已变化，请重试");
+                }
+            }
+            ObjectNode data = JSON.createObjectNode();
+            data.put("orderId", id);
+            data.put("orderNumber", order.path("number").asText());
+            data.put("status", 7);
+            data.put("message", "订单已取消");
+            ObjectNode body = JSON.createObjectNode();
+            body.put("success", true);
+            body.set("data", data);
+            body.put("message", "销售订单已取消");
+            body.putNull("errorCode");
+            return body;
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+            throw new IllegalStateException("订单预留数据无效", ex);
+        }
+    }
+
     public SalesOrderVO.Fulfillment fulfillment(String username, String tenantId, String orderId) {
         UUID tenant = authorize(username, tenantId);
         UUID id = orderId(orderId);

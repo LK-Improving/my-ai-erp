@@ -1,6 +1,6 @@
 # 数据存储
 
-日常业务仍在 SQL Server。Java 的 `sqlserver` profile 只读，不建表、不跑迁移。`spring.sql.init.mode=never`。
+正式运行使用 PostgreSQL（schema `erp`，由 Flyway 维护）。`sqlserver` 为历史兼容只读 profile，不建表、不跑迁移，`spring.sql.init.mode=never`。
 
 启用 `sqlserver` 时，连接只来自环境变量，仓库不保存默认地址、账号或口令：
 
@@ -8,7 +8,7 @@
 - `ERP_SQLSERVER_USERNAME`
 - `ERP_SQLSERVER_PASSWORD`
 
-`SPRING_DATASOURCE_*` 也会覆盖。不要把 .NET 连接串、Compose 口令或生产库写入本工程。
+`SPRING_DATASOURCE_*` 也会覆盖。不要把任何数据库口令或生产连接串写入本工程。
 
 ## PostgreSQL
 

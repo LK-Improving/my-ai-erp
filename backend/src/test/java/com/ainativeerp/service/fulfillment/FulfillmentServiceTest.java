@@ -78,7 +78,7 @@ class FulfillmentServiceTest {
         String otherTenant = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
         service = new FulfillmentService(mapper,
                 SalesPilotAllowList.parse(USER + "@" + TENANT + "," + USER + "@" + otherTenant), new ObjectMapper());
-        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"id\":\"" + ID + "\",\"status\":0}");
+        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"id\":\"" + ID + "\",\"status\":0,\"reservationState\":\"NONE\"}");
         when(mapper.findItems(ID)).thenReturn(
                 "[{\"productId\":\"" + PRODUCT + "\",\"productName\":\"螺栓\",\"quantity\":5}]");
         when(mapper.findBalance(PRODUCT, otherTenant)).thenReturn("{\"onHand\":100,\"reserved\":0}");
@@ -95,7 +95,7 @@ class FulfillmentServiceTest {
     @Test
     void shortageCreatesADraftProductionOrderAndStillApproves() {
         when(mapper.findOrder(ID, TENANT)).thenReturn(
-                "{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":0,\"createdAt\":\"2026-07-01T00:00:00\"}");
+                "{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":0,\"reservationState\":\"NONE\",\"createdAt\":\"2026-07-01T00:00:00\"}");
         when(mapper.findItems(ID)).thenReturn(
                 "[{\"productId\":\"" + PRODUCT + "\",\"productName\":\"螺栓\",\"quantity\":5}]");
         when(mapper.findBalance(PRODUCT, TENANT)).thenReturn("{\"onHand\":3,\"reserved\":1}");
@@ -109,11 +109,13 @@ class FulfillmentServiceTest {
         assertThat(result.actions().get(0)).startsWith("✓ 已创建生产订单: PO-");
         assertThat(result.actions().get(0)).contains("产品: 螺栓, 数量: 3");
         verify(mapper).insertProduction(any(), any(), any(), eq(BigDecimal.valueOf(3)), eq(PRODUCT), any());
+        verify(mapper).markReservation(ID, TENANT, "NONE");
+        verify(mapper, never()).recordReservation(any(), any(), any(), anyInt());
     }
 
     @Test
     void enoughStockOnlyApprovesAndAnExistingDraftIsNotDuplicated() {
-        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":0}");
+        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":0,\"reservationState\":\"NONE\"}");
         when(mapper.findItems(ID)).thenReturn(
                 "[{\"productId\":\"" + PRODUCT + "\",\"productName\":\"螺栓\",\"quantity\":2}]");
         when(mapper.findBalance(PRODUCT, TENANT)).thenReturn(
@@ -124,6 +126,8 @@ class FulfillmentServiceTest {
         FulfillmentService.Result reserved = service.confirm(USER, TENANT, ID);
         assertThat(reserved.actions()).containsExactly("库存已预留");
         verify(mapper).reserve(eq("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"), eq(2), any());
+        verify(mapper).recordReservation(TENANT, ID, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", 2);
+        verify(mapper).markReservation(ID, TENANT, "RESERVED");
         verify(mapper, never()).insertProduction(any(), any(), any(), any(), any(), any());
 
         when(mapper.findBalance(PRODUCT, TENANT)).thenReturn(null);
@@ -134,8 +138,47 @@ class FulfillmentServiceTest {
     }
 
     @Test
+    void reservesInBalanceIdOrderEvenWhenProductAndBalanceOrdersDiffer() {
+        String secondProduct = "33333333-3333-3333-3333-333333333333";
+        String firstBalance = "11111111-1111-1111-1111-111111111111";
+        String secondBalance = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
+        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"status\":0,\"reservationState\":\"NONE\"}");
+        when(mapper.findItems(ID)).thenReturn("[{\"productId\":\"" + PRODUCT + "\",\"quantity\":1},"
+                + "{\"productId\":\"" + PRODUCT + "\",\"quantity\":2},"
+                + "{\"productId\":\"" + secondProduct + "\",\"quantity\":1}]");
+        when(mapper.findBalance(PRODUCT, TENANT)).thenReturn("{\"id\":\"" + secondBalance + "\",\"onHand\":10,\"reserved\":0}");
+        when(mapper.findBalance(secondProduct, TENANT)).thenReturn("{\"id\":\"" + firstBalance + "\",\"onHand\":10,\"reserved\":0}");
+        when(mapper.reserve(any(), anyInt(), any())).thenReturn(1);
+        when(mapper.approveOrder(eq(ID), eq(TENANT), any())).thenReturn(1);
+
+        assertThat(service.confirm(USER, TENANT, ID).success()).isTrue();
+        var ordered = org.mockito.Mockito.inOrder(mapper);
+        ordered.verify(mapper).reserve(eq(firstBalance), eq(1), any());
+        ordered.verify(mapper).reserve(eq(secondBalance), eq(1), any());
+        ordered.verify(mapper).reserve(eq(secondBalance), eq(2), any());
+        verify(mapper).recordReservation(TENANT, ID, secondBalance, 1);
+        verify(mapper).recordReservation(TENANT, ID, secondBalance, 2);
+    }
+
+    @Test
+    void repeatedProductInsufficientOnSecondReservationDoesNotApprove() {
+        String balance = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"status\":0,\"reservationState\":\"NONE\"}");
+        when(mapper.findItems(ID)).thenReturn("[{\"productId\":\"" + PRODUCT + "\",\"quantity\":2},"
+                + "{\"productId\":\"" + PRODUCT + "\",\"quantity\":2}]");
+        when(mapper.findBalance(PRODUCT, TENANT)).thenReturn("{\"id\":\"" + balance + "\",\"onHand\":3,\"reserved\":0}");
+        when(mapper.reserve(eq(balance), eq(2), any())).thenReturn(1, 0);
+
+        var result = service.confirm(USER, TENANT, ID);
+        assertThat(result.success()).isFalse();
+        assertThat(result.errors()).anyMatch(error -> error.contains("可用库存不足"));
+        verify(mapper, never()).approveOrder(any(), any(), any());
+        verify(mapper, never()).markReservation(any(), any(), any());
+    }
+
+    @Test
     void multipleVisibleBalancesAreNotChosenByRowId() {
-        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":0}");
+        when(mapper.findOrder(ID, TENANT)).thenReturn("{\"id\":\"" + ID + "\",\"orderNumber\":\"SO1\",\"status\":0,\"reservationState\":\"NONE\"}");
         when(mapper.findItems(ID)).thenReturn(
                 "[{\"productId\":\"" + PRODUCT + "\",\"productName\":\"螺栓\",\"quantity\":1}]");
         when(mapper.findBalance(PRODUCT, TENANT)).thenReturn("{\"onHand\":100,\"reserved\":0,\"matchingBalances\":2}");
@@ -144,6 +187,28 @@ class FulfillmentServiceTest {
 
         assertThat(result.success()).isFalse();
         assertThat(result.errors()).contains("履约失败: 产品库存存在多条可见余额，请先确认仓库及共享库存口径");
+        verify(mapper, never()).approveOrder(any(), any(), any());
+    }
+
+    @Test
+    void unknownReservationHistoryIsRejectedBeforeAnyInventoryOrProductionWork() {
+        for (int status : new int[] {0, 1}) {
+            for (String reservation : new String[] {"", ",\"reservationState\":null", ",\"reservationState\":\"RESERVED\""}) {
+                when(mapper.findOrder(ID, TENANT)).thenReturn(
+                        "{\"id\":\"" + ID + "\",\"status\":" + status + reservation + "}");
+
+                FulfillmentService.Result result = service.confirm(USER, TENANT, ID);
+
+                assertThat(result.success()).isFalse();
+                assertThat(result.errors()).containsExactly("履约失败: 订单预留状态异常，请人工核对");
+            }
+        }
+        verify(mapper, never()).findItems(any());
+        verify(mapper, never()).findBalance(any(), any());
+        verify(mapper, never()).reserve(any(), anyInt(), any());
+        verify(mapper, never()).recordReservation(any(), any(), any(), anyInt());
+        verify(mapper, never()).insertProduction(any(), any(), any(), any(), any(), any());
+        verify(mapper, never()).markReservation(any(), any(), any());
         verify(mapper, never()).approveOrder(any(), any(), any());
     }
 

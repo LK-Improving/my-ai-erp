@@ -153,6 +153,7 @@ public interface InventoryMapper {
               AND "IsDeleted" = FALSE
               AND "QuantityOnHand" = #{expected}
               AND "QuantityOnHand" + #{delta} >= 0
+              AND (#{delta} >= 0 OR "QuantityOnHand" + #{delta} >= "QuantityReserved")
             """)
     int addOnHand(
             @Param("id") String id,

@@ -64,6 +64,13 @@ class InventorySqlTest {
                 String.class));
         assertThat(insert).contains("00000000-0000-0000-0000-000000000000");
         assertThat(insert).doesNotContain("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        String addOnHand = sql(InventoryMapper.class.getDeclaredMethod(
+                "addOnHand",
+                String.class,
+                int.class,
+                int.class,
+                java.time.LocalDateTime.class));
+        assertThat(addOnHand).contains("\"QuantityOnHand\" + #{delta} >= \"QuantityReserved\"");
     }
 
     private static String sql(Method method) {

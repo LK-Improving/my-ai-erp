@@ -331,6 +331,26 @@ class SalesOrderEndpointTest {
         verifyNoInteractions(mapper);
     }
 
+    @Test
+    void cancelRequiresAdministratorAndRespectsTenantAllowList() throws Exception {
+        String path = SalesOrderController.LIST_PATH + "/" + ORDER + "/cancel";
+        assertThat(rest.postForEntity(path, null, String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token(PilotSubject.NAMESPACED_NAME, "pilot.user", TENANT_A, true, "sales"));
+        assertThat(rest.exchange(path, HttpMethod.POST, new HttpEntity<>(headers), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        headers.setBearerAuth(token(PilotSubject.NAMESPACED_NAME, "pilot.user", TENANT_B, true));
+        allowConnection();
+        assertThat(rest.exchange(path, HttpMethod.POST, new HttpEntity<>(headers), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        verify(mapper, never()).lockForCancel(any(), any());
+        headers.setBearerAuth(token(PilotSubject.NAMESPACED_NAME, "pilot.user", TENANT_A, true));
+        when(mapper.lockForCancel(TENANT_A, ORDER)).thenReturn("{\"number\":\"SO1\",\"status\":7}");
+        ResponseEntity<String> ok = rest.exchange(path, HttpMethod.POST, new HttpEntity<>(headers), String.class);
+        assertThat(ok.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(new ObjectMapper().readTree(ok.getBody()).path("data").path("status").asInt()).isEqualTo(7);
+    }
+
     private void allowConnection() throws Exception {
         Connection connection = mock(Connection.class);
         when(connection.getAutoCommit()).thenReturn(true);
@@ -452,11 +472,15 @@ class SalesOrderEndpointTest {
     }
 
     private static String token(String usernameClaim, String username, String tenantId, boolean withPermission) throws Exception {
+        return token(usernameClaim, username, tenantId, withPermission, "Admin");
+    }
+
+    private static String token(String usernameClaim, String username, String tenantId, boolean withPermission, String role) throws Exception {
         JWTClaimsSet.Builder claims = new JWTClaimsSet.Builder()
                 .issuer(ISSUER)
                 .audience(AUDIENCE)
                 .expirationTime(Date.from(Instant.now().plus(1, ChronoUnit.HOURS)))
-                .claim("role", "Admin");
+                .claim("role", role);
         if (withPermission) {
             claims.claim("permission", "*");
         }

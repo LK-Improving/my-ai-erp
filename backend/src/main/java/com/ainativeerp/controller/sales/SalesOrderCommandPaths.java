@@ -10,7 +10,7 @@ public final class SalesOrderCommandPaths {
 
     private static final String UUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
     private static final Pattern ACTION = Pattern.compile(
-            "^/api/SalesOrder/" + UUID + "/(submit|approve|reject)$");
+            "^/api/SalesOrder/" + UUID + "/(submit|approve|reject|cancel)$");
 
     private SalesOrderCommandPaths() {
     }

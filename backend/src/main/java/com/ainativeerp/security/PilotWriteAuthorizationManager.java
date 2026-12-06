@@ -30,8 +30,19 @@ public class PilotWriteAuthorizationManager implements AuthorizationManager<Requ
         if (current == null || !current.isAuthenticated()) {
             return new AuthorizationDecision(false);
         }
-        String required = WritePermissions.required(
-                context.getRequest().getMethod(), AuditSecurityConfiguration.path(context.getRequest()));
+        String path = AuditSecurityConfiguration.path(context.getRequest());
+        if ("POST".equalsIgnoreCase(context.getRequest().getMethod())
+                && path.matches("^/api/SalesOrder/[0-9a-fA-F-]{36}/cancel$")) {
+            if (!(current instanceof JwtAuthenticationToken jwtAuthentication)) {
+                return new AuthorizationDecision(false);
+            }
+            String role = text(jwtAuthentication.getToken(), LoginService.ROLE_CLAIM);
+            if (role == null) {
+                role = text(jwtAuthentication.getToken(), "role");
+            }
+            return new AuthorizationDecision("admin".equalsIgnoreCase(role));
+        }
+        String required = WritePermissions.required(context.getRequest().getMethod(), path);
         if (required == null) {
             return new AuthorizationDecision(true);
         }

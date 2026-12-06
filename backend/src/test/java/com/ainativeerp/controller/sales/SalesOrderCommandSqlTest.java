@@ -36,7 +36,7 @@ class SalesOrderCommandSqlTest {
                 java.math.BigDecimal.class, String.class, java.time.LocalDateTime.class, String.class, String.class,
                 String.class, String.class, int.class, java.math.BigDecimal.class, String.class,
                 java.math.BigDecimal.class).getAnnotation(Insert.class).value());
-        assertThat(order).contains("\"TenantId\"");
+        assertThat(order).contains("\"TenantId\"", "\"ReservationState\"", "'NONE'");
         assertThat(order).doesNotContain("00000000-0000-0000-0000-000000000000");
         Method item = SalesOrderMapper.class.getDeclaredMethod(
                 "insertItem", String.class, java.math.BigDecimal.class, java.time.LocalDateTime.class, String.class,
@@ -49,6 +49,12 @@ class SalesOrderCommandSqlTest {
                 "updateStatus", String.class, String.class, int.class, java.time.LocalDateTime.class)
                 .getAnnotation(Update.class).value());
         assertThat(update).contains("\"UpdatedBy\" = 'system'");
-        assertThat(update.toLowerCase()).doesNotContain("isdeleted");
+        assertThat(update).contains("\"IsDeleted\" = FALSE", "\"Status\" IN (0, 1)");
+        String reservations = String.join("\n", SalesOrderMapper.class.getDeclaredMethod(
+                "reservations", String.class, String.class).getAnnotation(org.apache.ibatis.annotations.Select.class).value());
+        assertThat(reservations).contains("ORDER BY r.\"balanceId\"::uuid");
+        assertThat(SalesOrderCommandPaths.matches("POST", "/api/SalesOrder/" + ID + "/cancel")).isTrue();
+        assertThat(com.ainativeerp.security.WritePermissions.required("POST", "/api/SalesOrder/" + ID + "/cancel"))
+                .isEqualTo("*");
     }
 }

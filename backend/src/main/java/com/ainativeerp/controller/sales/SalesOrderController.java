@@ -93,6 +93,14 @@ public class SalesOrderController {
         act(authentication, id, "reject", response);
     }
 
+    @PostMapping(LIST_PATH + "/{id}/cancel")
+    void cancel(JwtAuthenticationToken authentication, @PathVariable("id") String id, HttpServletResponse response)
+            throws IOException {
+        PilotSubject subject = PilotSubject.from(authentication.getToken());
+        byte[] body = objectMapper.writeValueAsBytes(service.cancel(subject.username(), subject.tenantId(), id));
+        SalesSnapshotController.writeJson(response, 200, body);
+    }
+
     private void act(JwtAuthenticationToken authentication, String id, String action, HttpServletResponse response)
             throws IOException {
         PilotSubject subject = PilotSubject.from(authentication.getToken());

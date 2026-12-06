@@ -36,6 +36,15 @@
 - 修复复验（REQ-01/05）：`DashboardMapper` 的静态注解 SQL 改用原生 `<`、`<=`；新增 MyBatis `BoundSql` 回归，修前定向用例因 SQL 仍含 `&lt;` 失败。修后 `mvn -o -B -f backend/pom.xml '-Dtest=DashboardSqlTest,DashboardServiceTest,DashboardAnalysisEndpointTest' '-DargLine=-Djdk.attach.allowAttachSelf=true' package` 成功，17 项测试全部通过。使用新的隔离 PostgreSQL（Flyway V1–V7、四张快照表起初均为零行、不预置快照），Chrome 首次打开工作台记录 `GET overview 404 → POST refresh-all 200 → GET overview 200`；点「刷新数据」记录 `POST 200 → GET 200`。Tomcat 记录同一请求序列，旧上游对照仍为 504。数据库核对当日四张快照表各 1 行，手动刷新更新已有行，没有重复。未修改 API、鉴权或启动配置。
 - 未验：带真实业务数据的看板聚合、真实模型、S6/S7 试点、独立 MCP、生产切流、其他业务写路径。
 
+## 销售订单取消与库存预留真库验证
+
+- 环境：Windows、Java 21.0.12、临时隔离 `postgres:17-alpine`（PostgreSQL 17.11）容器，使用合成身份和数据；测试经真实 Java HTTP 接口写入，并通过独立数据库连接核对提交状态。所有临时容器均在测试后清理，未连接共享库。
+- 缺陷修复：跨业务库存并发审查发现 [`InventoryMapper.java:147`](../../../backend/src/main/java/com/ainativeerp/mapper/inventory/InventoryMapper.java#L147) 的 `addOnHand` 仅校验 `"QuantityOnHand" + #{delta} >= 0`，在调拨出库或盘点盘亏（`delta < 0`）与销售预留并发或先后执行时，可能把 `QuantityOnHand` 扣到低于 `QuantityReserved`。已补充 `AND (#{delta} >= 0 OR "QuantityOnHand" + #{delta} >= "QuantityReserved")`，允许正向入库/盘盈继续补货，同时阻止负向扣减侵入已预留库存，并在 `InventorySqlTest` 补充 SQL 回归断言。
+- 事务与跨业务并发：`mvn -o -B -f backend/pom.xml -Dtest=SalesReservationPostgresHttpTest test`（显式注入临时容器与 nonce），**10 项通过、0 跳过**（Flyway 空库执行 V1–V8）。除原有 7 项（确认预留、取消及重复取消、预留/释放中途故障回滚、同单双请求确认/取消、确认与取消竞争、不同订单争抢同一余额）外，新增 3 项均通过 `InventoryBalances` 行锁强制重叠的跨业务并发：调拨完成出库 vs 订单预留（恰好一方成功，保持 `QuantityOnHand >= QuantityReserved >= 0` 且失败方回滚）、盘点审批盘亏 vs 订单预留（同上）、采购收货入库 vs 订单预留（双双提交且不丢更新）。
+- V1–V7 历史数据原地升级 V8：`mvn -o -B -f backend/pom.xml -Dtest=SalesReservationUpgradePostgresHttpTest test`（独立临时容器与 nonce），**1 项通过、0 跳过**。先通过 Flyway 迁移至 V7 并写入历史草稿/待审/已审批/已取消订单及已有 `QuantityReserved = 4` 的库存余额，再启动应用原地升级到 V8。验证了 V1–V8 全部成功且历史行 `ReservationState` 保持 `NULL`、历史库存未变；历史草稿/待审/已审批订单取消返回 409 人工核对、历史草稿/待审订单确认返回 400 人工核对、历史已审批确认与已取消取消保持幂等、历史草稿仍可走工作流提交；升级后经 `POST /api/SalesOrder` 新建的订单带 `ReservationState = 'NONE'`，可正常预留并在取消后精确回落至历史原有预留量。
+- 常规回归：`mvn -o -B -f backend/pom.xml "-Dtest=InventorySqlTest,InventoryServiceTest,PurchaseServiceTest,FulfillmentServiceTest,SalesOrderCommandTest,SalesReservationPostgresHttpTest,SalesReservationUpgradePostgresHttpTest" "-DargLine=-Djdk.attach.allowAttachSelf=true" test` 47 项通过、11 项默认跳过（两项真库测试未显式启用时不连接数据库）。
+- 未验证：全量后端测试、前端与浏览器真实联调。
+
 ## S7 销售订单草稿试点
 
 - 范围（REQ-03/04/06）：首个写工具 `create_sales_order`。只开放聊天创建提案；普通工具网关仍拒绝写入。申请人确认后，同租户另一位具有 `Workflow.Approve` 和 `Sales.Order.Approve` 的人才能批准或拒绝。申请人须有 `Sales.Order.Create`，执行时重查申请人账号与权限。JWT 与 Java `LoginAccounts` 的当前授权均须满足，不接受客户端身份覆盖。

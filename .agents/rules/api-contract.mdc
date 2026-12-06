@@ -8,7 +8,7 @@ alwaysApply: false
 
 调整 HTTP、Bearer、SSE 或试点行为前读取。优先用目标环境或版本确认过的 OpenAPI，与实际服务实现及消费者核对。若缺少 OpenAPI，依次查 Apifox 导出、有版本的接口文档和在线接口说明。截图用于辅助确认可见字段。契约与实现冲突时记录差异并交负责人确认。
 
-- Java 以 [快照 OpenAPI](../../docs/delivery/java-react-refactor/pilot-api.yaml) 和 [订单 OpenAPI](../../docs/delivery/java-react-refactor/p2-sales-order.yaml) 为试点契约。日常业务及 AI 接口查 [主仓库架构索引](../../../repowiki.md) 对应的 .NET 实现。
+- Java 以 [快照 OpenAPI](../../docs/delivery/java-react-refactor/pilot-api.yaml)、[订单 OpenAPI](../../docs/delivery/java-react-refactor/p2-sales-order.yaml)、[主数据只读 OpenAPI](../../docs/delivery/java-react-refactor/master-data-read.openapi.yaml) 与 [看板分析 OpenAPI](../../docs/delivery/java-react-refactor/dashboard-analysis.openapi.yaml) 为契约参考；全部业务与 AI 接口均由 `backend/` 提供。
 - 核对路径、方法、参数、Bearer、响应包裹、状态码、租户边界及错误响应。试点金额字段按契约处理两位小数字符串与 `null`，避免浏览器浮点转换。
 - SSE 覆盖事件类型、分块、完成、报错与取消，核对全页和侧栏的消费者。工具审批结果由服务器确认。
 - 每次联调记录实际上游、账号所属环境和验证结果。将模拟、隔离合成和真实联调分别标明。

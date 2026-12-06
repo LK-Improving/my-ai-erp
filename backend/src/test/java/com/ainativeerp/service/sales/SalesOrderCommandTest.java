@@ -115,6 +115,53 @@ class SalesOrderCommandTest {
     }
 
     @Test
+    void cancelReleasesOnlyRecordedReservationsAndIsIdempotent() {
+        String balance = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+        when(mapper.lockForCancel(TENANT, ORDER)).thenReturn(
+                "{\"number\":\"SO-1\",\"status\":2,\"reservationState\":\"RESERVED\"}",
+                "{\"number\":\"SO-1\",\"status\":7,\"reservationState\":\"NONE\"}");
+        when(mapper.reservations(TENANT, ORDER)).thenReturn(
+                "[{\"balanceId\":\"" + balance + "\",\"quantity\":3}]");
+        when(mapper.release(eq(TENANT), eq(balance), eq(3), any())).thenReturn(1);
+        when(mapper.cancelOrder(eq(TENANT), eq(ORDER), eq(USER), any())).thenReturn(1);
+        assertThat(service.cancel(USER, TENANT, ORDER).path("data").path("status").asInt()).isEqualTo(7);
+        assertThat(service.cancel(USER, TENANT, ORDER).path("success").asBoolean()).isTrue();
+        verify(mapper).release(eq(TENANT), eq(balance), eq(3), any());
+        verify(mapper).deleteReservations(TENANT, ORDER);
+    }
+
+    @Test
+    void cancelRejectsUnknownHistoricalAndOtherStatuses() {
+        when(mapper.lockForCancel(TENANT, ORDER)).thenReturn(
+                "{\"status\":0}", "{\"status\":1}", "{\"status\":2}", "{\"status\":3}", null);
+        for (int i = 0; i < 3; i++) {
+            assertThatThrownBy(() -> service.cancel(USER, TENANT, ORDER))
+                    .isInstanceOf(SalesOrderFailures.Conflict.class).hasMessageContaining("人工核对");
+        }
+        assertThatThrownBy(() -> service.cancel(USER, TENANT, ORDER))
+                .isInstanceOf(SalesOrderFailures.Conflict.class).hasMessageContaining("状态");
+        assertThatThrownBy(() -> service.cancel(USER, TENANT, ORDER))
+                .isInstanceOf(SalesOrderFailures.Unavailable.class);
+        verify(mapper, never()).cancelOrder(any(), any(), any(), any());
+    }
+
+    @Test
+    void cancelAllowsUnreservedDraftAndPendingButRejectsInconsistentBalances() {
+        when(mapper.lockForCancel(TENANT, ORDER)).thenReturn(
+                "{\"status\":0,\"reservationState\":\"NONE\"}", "{\"status\":1,\"reservationState\":\"NONE\"}", "{\"status\":2,\"reservationState\":\"NONE\"}",
+                "{\"status\":2,\"reservationState\":\"RESERVED\"}");
+        when(mapper.reservations(TENANT, ORDER)).thenReturn("[]", "[]", "[]",
+                "[{\"balanceId\":\"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb\",\"quantity\":2}]");
+        when(mapper.cancelOrder(eq(TENANT), eq(ORDER), eq(USER), any())).thenReturn(1);
+        for (int i = 0; i < 3; i++) {
+            assertThat(service.cancel(USER, TENANT, ORDER).path("success").asBoolean()).isTrue();
+        }
+        assertThatThrownBy(() -> service.cancel(USER, TENANT, ORDER))
+                .isInstanceOf(SalesOrderFailures.Conflict.class).hasMessageContaining("人工核对");
+        verify(mapper, org.mockito.Mockito.times(3)).cancelOrder(eq(TENANT), eq(ORDER), eq(USER), any());
+    }
+
+    @Test
     void workflowUpdatesOnlyTheCallerTenant() {
         when(mapper.findOrderNumber(TENANT, ORDER)).thenReturn("SO-1");
         when(mapper.updateStatus(eq(TENANT), eq(ORDER), eq(1), any())).thenReturn(1);

@@ -12,7 +12,7 @@
 
 ## 主数据只读
 
-客户、产品、供应商、仓库、部门的现行 .NET 只读行为见 [P0 冻结稿](../../docs/delivery/java-react-refactor/master-data-p0-read-contract.md)。这是技术冻结稿，确认前不是 Java 实现契约。其中产品价格仍是 JSON 数字，不要套用下面销售试点的金额字符串。
+客户、产品、供应商、仓库、部门的只读契约见 [主数据只读 OpenAPI](../../docs/delivery/java-react-refactor/master-data-read.openapi.yaml) 与 [P0 冻结稿](../../docs/delivery/java-react-refactor/master-data-p0-read-contract.md)。其中产品价格为 JSON 数字，不同于销售试点的金额字符串。
 
 ## Java 销售试点
 
@@ -25,7 +25,7 @@
 
 ## 日常业务与 AI
 
-业务读写、聊天 SSE 和工具审批的现行实现在父仓库 .NET Web API。开发代理的 `POST /api/auth/login` 和 `GET /api/auth/me` 走 Java，账号在 PostgreSQL schema `erp`。本子项目没有提交一份覆盖这些接口的 OpenAPI。本地 Swagger 在用 `dotnet run --launch-profile http` 时位于 `http://localhost:5195/swagger`。已入库的 .NET OpenAPI 文件路径待确认，查父仓库 [架构索引](../../../repowiki.md)。
+全部业务读写、认证、聊天 SSE、看板分析、工具网关、审批及 Agent 事件/追踪均由 `backend/` Java 后端提供，账号与业务数据位于 PostgreSQL schema `erp`。看板分析契约见 [dashboard-analysis.openapi.yaml](../../docs/delivery/java-react-refactor/dashboard-analysis.openapi.yaml)。
 
 前端消费者：
 
@@ -33,4 +33,4 @@
 - SSE：`frontend/src/services/streaming/`
 - 审批：`frontend/src/services/approval/`
 
-开发代理默认 `http://127.0.0.1:5000`，可用 `API_PROXY_TARGET` 改指获准上游。
+开发代理默认将 `/api` 转发至 `http://127.0.0.1:8080`，可用 `JAVA_PROXY_TARGET` 或 `API_PROXY_TARGET` 覆盖。

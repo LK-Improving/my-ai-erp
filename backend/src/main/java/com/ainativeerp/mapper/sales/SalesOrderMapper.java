@@ -131,12 +131,12 @@ public interface SalesOrderMapper {
                 "Id", "CreatedAt", "CreatedBy", "CustomerId", "DeliveryDate", "DiscountAmount",
                 "GrossMargin", "IsDeleted", "NetAmount", "Notes", "OrderDate", "OrderNumber",
                 "PaymentTerms", "SalesPerson", "ShippingAddress", "Status", "TaxAmount", "TenantId",
-                "TotalAmount")
+                "TotalAmount", "ReservationState")
             VALUES (
                 CAST(#{id} AS uuid), #{createdAt,jdbcType=TIMESTAMP}, #{createdBy}, CAST(#{customerId} AS uuid),
                 #{deliveryDate,jdbcType=TIMESTAMP}, #{discountAmount}, #{grossMargin}, FALSE, #{netAmount},
                 #{notes}, #{orderDate,jdbcType=TIMESTAMP}, #{orderNumber}, #{paymentTerms}, #{salesPerson},
-                #{shippingAddress}, #{status}, #{taxAmount}, CAST(#{tenantId} AS uuid), #{totalAmount})
+                #{shippingAddress}, #{status}, #{taxAmount}, CAST(#{tenantId} AS uuid), #{totalAmount}, 'NONE')
             """)
     int insertOrder(
             @Param("id") String id,
@@ -188,6 +188,50 @@ public interface SalesOrderMapper {
             @Param("unit") String unit);
 
     @Select("""
+            SELECT row_to_json(o)::text FROM (
+                SELECT "OrderNumber" AS "number", "Status" AS "status", "ReservationState" AS "reservationState"
+                FROM "SalesOrders" WHERE "Id" = CAST(#{id} AS uuid)
+                  AND "TenantId" = CAST(#{tenantId} AS uuid) AND "IsDeleted" = FALSE
+                FOR UPDATE
+            ) o
+            """)
+    String lockForCancel(@Param("tenantId") String tenantId, @Param("id") String id);
+
+    @Select("""
+            SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY r."balanceId"::uuid), '[]'::jsonb)::text FROM (
+                SELECT "BalanceId"::text AS "balanceId", "Quantity" AS "quantity"
+                FROM "SalesOrderReservations" WHERE "TenantId" = CAST(#{tenantId} AS uuid)
+                AND "OrderId" = CAST(#{id} AS uuid) ORDER BY "BalanceId"
+            ) r
+            """)
+    String reservations(@Param("tenantId") String tenantId, @Param("id") String id);
+
+    @Update("""
+            UPDATE "InventoryBalances" SET "QuantityReserved" = "QuantityReserved" - #{quantity},
+                "UpdatedAt" = #{updatedAt,jdbcType=TIMESTAMP}
+            WHERE "Id" = CAST(#{balanceId} AS uuid) AND "IsDeleted" = FALSE
+              AND ("TenantId" = CAST(#{tenantId} AS uuid) OR "TenantId" = '00000000-0000-0000-0000-000000000000'::uuid)
+              AND "QuantityReserved" >= #{quantity}
+            """)
+    int release(@Param("tenantId") String tenantId, @Param("balanceId") String balanceId,
+                @Param("quantity") int quantity, @Param("updatedAt") LocalDateTime updatedAt);
+
+    @org.apache.ibatis.annotations.Delete("""
+            DELETE FROM "SalesOrderReservations" WHERE "TenantId" = CAST(#{tenantId} AS uuid)
+              AND "OrderId" = CAST(#{id} AS uuid)
+            """)
+    int deleteReservations(@Param("tenantId") String tenantId, @Param("id") String id);
+
+    @Update("""
+            UPDATE "SalesOrders" SET "Status" = 7, "ReservationState" = 'NONE',
+                "UpdatedAt" = #{updatedAt,jdbcType=TIMESTAMP}, "UpdatedBy" = #{username}
+            WHERE "Id" = CAST(#{id} AS uuid) AND "TenantId" = CAST(#{tenantId} AS uuid)
+              AND "IsDeleted" = FALSE AND "Status" IN (0, 1, 2)
+            """)
+    int cancelOrder(@Param("tenantId") String tenantId, @Param("id") String id,
+                    @Param("username") String username, @Param("updatedAt") LocalDateTime updatedAt);
+
+    @Select("""
             SELECT "OrderNumber" FROM "SalesOrders"
             WHERE "Id" = CAST(#{id} AS uuid) AND "TenantId" = CAST(#{tenantId} AS uuid)
             """)
@@ -197,6 +241,10 @@ public interface SalesOrderMapper {
             UPDATE "SalesOrders"
             SET "Status" = #{status}, "UpdatedAt" = #{updatedAt,jdbcType=TIMESTAMP}, "UpdatedBy" = 'system'
             WHERE "Id" = CAST(#{id} AS uuid) AND "TenantId" = CAST(#{tenantId} AS uuid)
+              AND "IsDeleted" = FALSE AND "Status" IN (0, 1)
+              AND "ReservationState" IS DISTINCT FROM 'RESERVED'
+              AND NOT EXISTS (SELECT 1 FROM "SalesOrderReservations" r
+                  WHERE r."TenantId" = "SalesOrders"."TenantId" AND r."OrderId" = "SalesOrders"."Id")
             """)
     int updateStatus(
             @Param("tenantId") String tenantId,

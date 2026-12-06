@@ -2,14 +2,14 @@
 
 ## 项目事实
 
-- 技术栈：Umi 4.7（内置 Vite）、React 18、TypeScript、Ant Design 5、pnpm；Java 21、Spring Boot 3.5.16、Maven、MyBatis-Plus、SQL Server JDBC。日常业务读写和 AI 请求走父目录的 ASP.NET Core Web API（`../src/AiNativeERP.WebApi`）。Java 在同时启用 `postgres` 与 `sales-pilot` 时提供销售快照、订单列表、履约详情，以及 `POST /api/auth/login`、`GET /api/auth/me`。登录读 schema `erp` 的 `LoginAccounts`，签发的 `TenantId` 是 UUID。主数据，以及库存流水、员工、考勤、采购订单、生产订单、BOM、发票、费用、付款这些精确列表 GET，还要再加 `master-data-pilot`。财务详情、状态命令、应收应付，人力写入、请假和工资，生产详情、状态命令、工单和领料，采购的供应商修改删除、订单状态命令和采购入库，库存的仓库写入、流水详情、库存移动和盘点，审计查询和统计、导入导出、履约确认，也在这组 profile 下注册。销售订单的创建、提交、审批和驳回与销售只读一起注册。四块看板的按日读取和刷新，以及 `POST /api/Dashboard/refresh-all`，与 `master-data-pilot` 一起注册。`POST /api/Customer` 和 `POST /api/Supplier` 也在这组 profile 下注册。`POST /api/Product` 也已注册。.NET 产品控制器仍然只有列表 GET。工具审批和 AI 预警也在这组 profile 下注册。聊天的非流式发送、SSE、历史和会话管理，以及 Agent 事件与追踪（内存版），也在 `postgres` 与 `sales-pilot` 下注册。开发代理把 send、stream、health、history、conversations 与 Agent 事件/追踪转到 Java。`POST /api/chat/analyze-dashboard` 与其余写入仍走 .NET。
-- 入口：前端 `frontend/config/config.ts`、`frontend/config/routes.ts`、`frontend/src/app.tsx`；Java `backend/src/main/java/com/ainativeerp/ErpApplication.java`。`../frontend/` 是旧 React，只做行为对照。
-- API 与文档：Java 试点契约是 `docs/delivery/java-react-refactor/pilot-api.yaml` 和 `docs/delivery/java-react-refactor/p2-sales-order.yaml`。来源优先级和 .NET 边界见 `.agents/docs/API.md`。
+- 技术栈：Umi 4.7（内置 Vite）、React 18、TypeScript、Ant Design 5、pnpm；Java 21、Spring Boot 3.5.16、Maven、MyBatis-Plus、PostgreSQL（schema `erp`，由 Flyway 维护）。本项目已完全从旧版 .NET 架构重构为独立的前后端工程，所有业务读写、认证、看板、审批与 AI 能力均由 `backend/` Java 服务提供。启用 `postgres` 与 `sales-pilot` 时提供销售快照、订单列表、履约详情、销售订单创建/提交/审批/驳回/取消、`POST /api/auth/login`、`GET /api/auth/me`、工具审批、AI 预警、聊天（非流式发送、SSE、历史、会话管理与看板分析）以及 Agent 事件与追踪（V6 PostgreSQL 持久化）。登录读 schema `erp` 的 `LoginAccounts`，签发的 `TenantId` 是 UUID。再加 `master-data-pilot` 时提供主数据与库存流水、员工、考勤、采购订单、生产订单、BOM、发票、费用、付款的列表及详情/状态命令/写入（含财务应收应付、人力请假与工资、生产工单与领料、采购供应商与入库、库存移动与盘点、审计查询与统计、导入导出、履约确认、四块看板按日读取/刷新与 `POST /api/Dashboard/refresh-all`，以及客户、供应商、产品新增）。本地开发代理将 `/api` 统一转发到 Java（默认 `http://127.0.0.1:8080`，可用 `JAVA_PROXY_TARGET` 或 `API_PROXY_TARGET` 覆盖）。
+- 入口：前端 `frontend/config/config.ts`、`frontend/config/routes.ts`、`frontend/src/app.tsx`；Java `backend/src/main/java/com/ainativeerp/ErpApplication.java`。
+- API 与文档：接口契约见 `docs/delivery/java-react-refactor/pilot-api.yaml`、`docs/delivery/java-react-refactor/p2-sales-order.yaml`、`docs/delivery/java-react-refactor/master-data-read.openapi.yaml` 及 `docs/delivery/java-react-refactor/dashboard-analysis.openapi.yaml`。来源优先级见 `.agents/docs/API.md`。
 
 ## 最小上下文
 
 - 先读目标文件、直接调用处、关联样式或测试，以及下面路由到的规则。
-- 跨模块、路由、接口、数据或架构变更前读 `.agents/repowiki.md`。涉及主仓库 .NET、旧前端或部署时，再读 [AiNativeERP 架构索引](../repowiki.md) 的对应部分。
+- 跨模块、路由、接口、数据或架构变更前读 `.agents/repowiki.md`。
 - 保留工作区已有改动，只修改本次任务的写入范围。
 
 ## 任务交接
@@ -44,7 +44,7 @@ Lead 在阶段结束、暂停或移交时更新交接记录，写明已确认的
 | 需求整理、原型或界面规格 | [需求到设计](.agents/skills/prd-to-design/SKILL.md)、[原型到规格](.agents/skills/prototype-to-ui/SKILL.md) |
 | 跨角色交付、联调或验收 | [产物交接规则](.agents/rules/artifact-handoff.mdc)、[联调验收](.agents/skills/integration-acceptance/SKILL.md) |
 
-涉及意图路由、工具、RAG 或审批时，读主仓库 [AI 治理约束](../docs/zh/ai-governance.md)。涉及模块边界、入口或启动配置时，同步维护本项目架构索引，并核对主仓库索引中的相关条目。验收记录说明实际运行的命令、环境、结果和未验证项。
+涉及意图路由、工具、RAG 或审批时，遵循当前项目 `backend/` 与 `.agents/` 规则。涉及模块边界、入口或启动配置时，同步维护 `.agents/repowiki.md`。验收记录说明实际运行的命令、环境、结果和未验证项。
 
 ## 交付与验证
 
